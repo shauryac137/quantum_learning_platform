@@ -6,9 +6,12 @@ dist/
 dist-ssr/
 *.local
 *.tsbuildinfo
+.vercel/
 
 # Vite / Vitest / IDE
 .vite/
 .DS_Store
 Thumbs.db
 *.log
+
+.vercel
