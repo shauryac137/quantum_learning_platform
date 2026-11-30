@@ -1,0 +1,465 @@
+import React, { useState } from 'react';
+import { Play, RotateCcw, SkipBack, SkipForward, Trash2 } from 'lucide-react';
+import type { CircuitOp, GateType } from '../quantum/simulator';
+import { GATE_META, GateTile } from './GateTile';
+
+interface CircuitCanvasProps {
+  numQubits: number;
+  numSteps?: number;
+  ops: CircuitOp[];
+  allowedGates?: GateType[];
+  activeOpId?: string | null;
+  stepMode?: boolean;
+  onChangeNumQubits?: (n: number) => void;
+  onChangeOps: (ops: CircuitOp[]) => void;
+  onRun?: () => void;
+  onReset?: () => void;
+  onToggleStepMode?: () => void;
+  onPrevStep?: () => void;
+  onNextStep?: () => void;
+  stepLabel?: string;
+}
+
+const DEFAULT_GATES: GateType[] = [
+  'H',
+  'X',
+  'Y',
+  'Z',
+  'S',
+  'T',
+  'RX',
+  'RY',
+  'RZ',
+  'CNOT',
+  'CZ',
+  'SWAP',
+  'MEASURE',
+];
+
+const TWO_QUBIT_GATES = new Set<GateType>(['CNOT', 'CZ', 'SWAP']);
+
+export const CircuitCanvas: React.FC<CircuitCanvasProps> = ({
+  numQubits,
+  numSteps = 6,
+  ops,
+  allowedGates = DEFAULT_GATES,
+  activeOpId = null,
+  stepMode = false,
+  onChangeNumQubits,
+  onChangeOps,
+  onRun,
+  onReset,
+  onToggleStepMode,
+  onPrevStep,
+  onNextStep,
+  stepLabel,
+}) => {
+  const [selectedGate, setSelectedGate] = useState<GateType>(allowedGates[0] ?? 'H');
+  const [rotationDeg, setRotationDeg] = useState(90);
+  const [pendingControl, setPendingControl] = useState<{ step: number; qubit: number; gate: GateType } | null>(null);
+  const [dragHoverCell, setDragHoverCell] = useState<string | null>(null);
+
+  const activeGate = allowedGates.includes(selectedGate) ? selectedGate : allowedGates[0];
+  const isRotationSelected = activeGate === 'RX' || activeGate === 'RY' || activeGate === 'RZ';
+
+  const getOpAt = (step: number, qubit: number): CircuitOp | undefined =>
+    ops.find((o) => o.step === step && (o.target === qubit || o.control === qubit));
+
+  const placeGateAt = (gate: GateType, step: number, qubit: number, customAngle?: number) => {
+    if (TWO_QUBIT_GATES.has(gate)) {
+      if (numQubits < 2) return;
+      if (pendingControl && pendingControl.step === step && pendingControl.gate === gate) {
+        if (pendingControl.qubit === qubit) {
+          setPendingControl(null);
+          return;
+        }
+        const cleaned = ops.filter(
+          (o) =>
+            !(
+              o.step === step &&
+              (o.target === pendingControl.qubit ||
+                o.control === pendingControl.qubit ||
+                o.target === qubit ||
+                o.control === qubit)
+            ),
+        );
+        onChangeOps([
+          ...cleaned,
+          {
+            id: `${Date.now()}-${Math.random()}`,
+            gate,
+            control: pendingControl.qubit,
+            target: qubit,
+            step,
+          },
+        ]);
+        setPendingControl(null);
+        return;
+      }
+      setPendingControl({ step, qubit, gate });
+      return;
+    }
+
+    setPendingControl(null);
+    const existing = getOpAt(step, qubit);
+    const cleaned = existing ? ops.filter((o) => o.id !== existing.id) : ops;
+    const angle =
+      gate === 'RX' || gate === 'RY' || gate === 'RZ'
+        ? customAngle ?? (rotationDeg * Math.PI) / 180
+        : undefined;
+
+    onChangeOps([
+      ...cleaned,
+      {
+        id: `${Date.now()}-${Math.random()}`,
+        gate,
+        target: qubit,
+        angle,
+        step,
+      },
+    ]);
+  };
+
+  const handleCellClick = (step: number, qubit: number) => {
+    const existing = getOpAt(step, qubit);
+    if (existing && !pendingControl) {
+      // Clicking an occupied cell deletes it cleanly
+      onChangeOps(ops.filter((o) => o.id !== existing.id));
+      return;
+    }
+    placeGateAt(activeGate, step, qubit);
+  };
+
+  const handleDropOnCell = (e: React.DragEvent<HTMLButtonElement>, step: number, qubit: number) => {
+    e.preventDefault();
+    setDragHoverCell(null);
+    const payload = e.dataTransfer.getData('text/plain');
+    if (!payload) return;
+
+    if (payload.startsWith('MOVE:')) {
+      const opId = payload.slice(5);
+      const moving = ops.find((o) => o.id === opId);
+      if (!moving) return;
+
+      // Remove collisions at destination
+      const withoutTarget = ops.filter((o) => {
+        if (o.id === opId) return false;
+        if (o.step === step && (o.target === qubit || o.control === qubit)) return false;
+        return true;
+      });
+
+      if (moving.control !== undefined) {
+        const delta = moving.target - moving.control;
+        const newTarget = Math.max(0, Math.min(numQubits - 1, qubit + (delta === 0 ? 1 : delta)));
+        const actualTarget = newTarget === qubit ? (qubit + 1) % numQubits : newTarget;
+        onChangeOps([...withoutTarget, { ...moving, step, control: qubit, target: actualTarget }]);
+      } else {
+        onChangeOps([...withoutTarget, { ...moving, step, target: qubit }]);
+      }
+      return;
+    }
+
+    if (payload.startsWith('NEW:')) {
+      const gate = payload.slice(4) as GateType;
+      if (TWO_QUBIT_GATES.has(gate)) {
+        if (numQubits < 2) return;
+        const partner = qubit + 1 < numQubits ? qubit + 1 : 0;
+        const cleaned = ops.filter(
+          (o) => !(o.step === step && (o.target === qubit || o.control === qubit || o.target === partner || o.control === partner)),
+        );
+        onChangeOps([
+          ...cleaned,
+          { id: `${Date.now()}-${Math.random()}`, gate, control: qubit, target: partner, step },
+        ]);
+      } else {
+        placeGateAt(gate, step, qubit);
+      }
+    }
+  };
+
+  return (
+    <div className="circuit-glow-panel p-5">
+      {/* Header Controls */}
+      <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+        <div>
+          <span className="text-[11px] font-bold uppercase tracking-wider text-amber-400">
+            Circuit Glow Canvas
+          </span>
+          <h3 className="text-lg font-extrabold text-white">Quantum Circuit Builder</h3>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          {onChangeNumQubits && (
+            <div className="flex items-center gap-1 bg-[#0E1420] border border-amber-500/20 rounded-full p-0.5 text-xs">
+              {[1, 2, 3, 4].map((q) => (
+                <button
+                  key={q}
+                  type="button"
+                  onClick={() => onChangeNumQubits(q)}
+                  className={`px-2.5 py-1 rounded-full font-bold transition ${
+                    numQubits === q ? 'bg-amber-400 text-[#07090D]' : 'text-slate-300 hover:text-white'
+                  }`}
+                  aria-label={`Use ${q} qubit${q > 1 ? 's' : ''}`}
+                >
+                  {q}Q
+                </button>
+              ))}
+            </div>
+          )}
+
+          {onRun && (
+            <button
+              type="button"
+              onClick={onRun}
+              className="btn-amber inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs"
+            >
+              <Play size={13} /> Run
+            </button>
+          )}
+
+          {onToggleStepMode && (
+            <button
+              type="button"
+              onClick={onToggleStepMode}
+              className={`px-3 py-1.5 rounded-full text-xs font-bold border transition ${
+                stepMode
+                  ? 'bg-amber-400/20 border-amber-400 text-amber-200'
+                  : 'bg-[#0E1420] border-amber-500/25 text-slate-200 hover:border-amber-400'
+              }`}
+            >
+              {stepMode ? 'Exit Step-Through' : 'Step Through'}
+            </button>
+          )}
+
+          <button
+            type="button"
+            onClick={() => {
+              setPendingControl(null);
+              if (onReset) onReset();
+              else onChangeOps([]);
+            }}
+            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-xs font-bold bg-[#0E1420] border border-amber-500/25 text-slate-300 hover:text-white"
+          >
+            <RotateCcw size={13} /> Reset
+          </button>
+        </div>
+      </div>
+
+      {/* Step-through Controller */}
+      {stepMode && (
+        <div className="circuit-subpanel px-3.5 py-2.5 mb-4 flex flex-wrap items-center justify-between gap-2 border-amber-400/40">
+          <span className="text-xs text-amber-200 font-semibold">
+            {stepLabel ?? 'Stepping through circuit...'}
+          </span>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={onPrevStep}
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#07090D] border border-amber-500/30 text-xs font-bold text-amber-200 hover:border-amber-400"
+              aria-label="Previous step"
+            >
+              <SkipBack size={13} /> Back
+            </button>
+            <button
+              type="button"
+              onClick={onNextStep}
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-amber-400 text-[#07090D] text-xs font-bold hover:brightness-110"
+              aria-label="Next step"
+            >
+              Next <SkipForward size={13} />
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Draggable Gate Palette */}
+      <div className="flex flex-wrap gap-2 mb-3">
+        {allowedGates.map((g) => (
+          <GateTile
+            key={g}
+            gate={g}
+            selected={activeGate === g}
+            onClick={() => {
+              setSelectedGate(g);
+              setPendingControl(null);
+            }}
+            onDragStart={(e) => {
+              e.dataTransfer.setData('text/plain', `NEW:${g}`);
+              setSelectedGate(g);
+            }}
+          />
+        ))}
+      </div>
+
+      {/* Angle selector for RX/RY/RZ */}
+      {isRotationSelected && (
+        <div className="circuit-subpanel px-3 py-2 mb-3 flex flex-wrap items-center gap-3 text-xs">
+          <span className="text-amber-300 font-bold">Rotation angle θ:</span>
+          <input
+            type="range"
+            min={15}
+            max={360}
+            step={15}
+            value={rotationDeg}
+            onChange={(e) => setRotationDeg(Number(e.target.value))}
+            className="w-40 accent-amber-400"
+            aria-label="Rotation angle in degrees"
+          />
+          <span className="font-mono-code text-amber-200">{rotationDeg}°</span>
+        </div>
+      )}
+
+      {/* Helper Bar */}
+      <div className="text-xs text-slate-300 bg-[#0E1420]/90 border-l-4 border-amber-400 px-3 py-2 rounded-r-lg mb-4">
+        <strong className="text-amber-300">{GATE_META[activeGate].label}:</strong>{' '}
+        {GATE_META[activeGate].short}. Drag a gate onto any glowing wire, or click a wire slot!
+        {TWO_QUBIT_GATES.has(activeGate) && (
+          <span className="block text-emerald-300 font-semibold mt-0.5">
+            {pendingControl
+              ? `Now click the second qubit in Step ${pendingControl.step + 1} to complete ${pendingControl.gate}.`
+              : `Click first qubit, then second qubit in the same column (or drag & drop to auto-pair).`}
+          </span>
+        )}
+      </div>
+
+      {/* Circuit Wire Grid */}
+      <div className="overflow-x-auto pb-1">
+        <div
+          className="grid gap-y-2 items-center min-w-[440px]"
+          style={{ gridTemplateColumns: `72px repeat(${numSteps}, minmax(56px, 1fr))` }}
+        >
+          <div />
+          {Array.from({ length: numSteps }, (_, s) => (
+            <div key={s} className="text-center text-[11px] font-bold text-slate-400 pb-1">
+              Step {s + 1}
+            </div>
+          ))}
+
+          {Array.from({ length: numQubits }, (_, q) => (
+            <React.Fragment key={q}>
+              <div className="flex items-center gap-1.5 pr-2">
+                <span className="font-mono-code text-xs font-bold text-amber-300">q{q}</span>
+                <span className="font-mono-code text-[11px] px-1.5 py-0.5 rounded bg-amber-500/10 text-amber-200/80 border border-amber-500/20">
+                  |0⟩
+                </span>
+              </div>
+
+              {Array.from({ length: numSteps }, (_, s) => {
+                const op = getOpAt(s, q);
+                const cellKey = `${s}-${q}`;
+                const isHover = dragHoverCell === cellKey;
+                const isPending = pendingControl?.step === s && pendingControl?.qubit === q;
+                const isActiveStep = op && activeOpId === op.id;
+
+                const multiOpInStep = ops.find((o) => o.step === s && o.control !== undefined);
+                const minQ = multiOpInStep ? Math.min(multiOpInStep.control ?? 0, multiOpInStep.target) : -1;
+                const maxQ = multiOpInStep ? Math.max(multiOpInStep.control ?? 0, multiOpInStep.target) : -1;
+                const isCtrl = op?.control === q;
+                const isTarg = op?.target === q && op?.control !== undefined;
+
+                return (
+                  <button
+                    key={cellKey}
+                    type="button"
+                    onClick={() => handleCellClick(s, q)}
+                    onDragOver={(e) => {
+                      e.preventDefault();
+                      if (dragHoverCell !== cellKey) setDragHoverCell(cellKey);
+                    }}
+                    onDragLeave={() => setDragHoverCell(null)}
+                    onDrop={(e) => handleDropOnCell(e, s, q)}
+                    aria-label={`Qubit ${q}, Step ${s + 1}${op ? `, contains ${op.gate}` : ', empty'}`}
+                    className={`relative h-14 grid place-items-center rounded-xl transition ${
+                      isHover
+                        ? 'bg-amber-400/20 ring-2 ring-amber-400'
+                        : isPending
+                          ? 'bg-emerald-400/15 ring-2 ring-emerald-400'
+                          : 'hover:bg-amber-500/10'
+                    }`}
+                  >
+                    {/* Glowing Copper/Amber Wire */}
+                    <span className="absolute left-0 right-0 h-[2px] bg-gradient-to-r from-[#C77B30]/50 via-[#FFA726]/70 to-[#C77B30]/50" />
+
+                    {/* Two-qubit vertical connector */}
+                    {multiOpInStep && q >= minQ && q <= maxQ && (
+                      <span
+                        className="absolute left-1/2 -translate-x-1/2 w-[2.5px] bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.7)]"
+                        style={{
+                          top: q === minQ ? '50%' : '-6px',
+                          bottom: q === maxQ ? '50%' : '-6px',
+                        }}
+                      />
+                    )}
+
+                    {isPending && (
+                      <span className="relative z-10 w-4 h-4 rounded-full bg-emerald-400 animate-ping" />
+                    )}
+
+                    {/* Control Dot / SWAP X */}
+                    {isCtrl && op && (
+                      <span
+                        draggable
+                        onDragStart={(e) => {
+                          e.stopPropagation();
+                          e.dataTransfer.setData('text/plain', `MOVE:${op.id}`);
+                        }}
+                        className={`relative z-10 grid place-items-center ${
+                          op.gate === 'SWAP'
+                            ? 'w-7 h-7 rounded-full bg-[#07090D] border-2 border-cyan-400 text-cyan-300 font-bold text-xs'
+                            : 'w-4 h-4 rounded-full bg-emerald-400 shadow-[0_0_12px_rgba(52,211,153,0.9)]'
+                        } ${isActiveStep ? 'ring-4 ring-amber-300' : ''}`}
+                      >
+                        {op.gate === 'SWAP' ? '×' : ''}
+                      </span>
+                    )}
+
+                    {/* Target Node for CNOT / CZ / SWAP */}
+                    {isTarg && op && (
+                      <span
+                        draggable
+                        onDragStart={(e) => {
+                          e.stopPropagation();
+                          e.dataTransfer.setData('text/plain', `MOVE:${op.id}`);
+                        }}
+                        className={`relative z-10 w-8 h-8 rounded-full bg-[#07090D] border-2 grid place-items-center font-bold text-sm ${
+                          op.gate === 'SWAP'
+                            ? 'border-cyan-400 text-cyan-300'
+                            : op.gate === 'CZ'
+                              ? 'border-teal-400 text-teal-200'
+                              : 'border-emerald-400 text-emerald-300'
+                        } ${isActiveStep ? 'ring-4 ring-amber-300' : ''}`}
+                      >
+                        {op.gate === 'SWAP' ? '×' : op.gate === 'CZ' ? 'Z' : '⊕'}
+                      </span>
+                    )}
+
+                    {/* Single-Qubit / Measure Gate Tile */}
+                    {op && op.control === undefined && (
+                      <span
+                        draggable
+                        onDragStart={(e) => {
+                          e.stopPropagation();
+                          e.dataTransfer.setData('text/plain', `MOVE:${op.id}`);
+                        }}
+                        className={`group relative z-10 min-w-[38px] h-9 px-2 rounded-xl font-extrabold text-xs text-[#07090D] grid place-items-center shadow-lg cursor-grab active:cursor-grabbing ${
+                          isActiveStep ? 'ring-4 ring-white scale-110' : ''
+                        }`}
+                        style={{ backgroundColor: GATE_META[op.gate].badgeBg }}
+                      >
+                        {op.gate === 'MEASURE' ? 'M' : op.gate}
+                        <Trash2
+                          size={10}
+                          className="hidden group-hover:block absolute -top-1.5 -right-1.5 bg-[#07090D] text-rose-400 rounded-full p-0.5"
+                        />
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </React.Fragment>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+};
