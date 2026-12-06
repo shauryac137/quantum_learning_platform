@@ -199,6 +199,7 @@ A browser smoke covered signup → Courses → enroll → lesson complete → Hi
 - [Decision record](docs/DECISIONS.md) — why the app is built the way it is.
 - [Progress checklist](docs/PROGRESS.md) — acceptance criteria, engineering checklist, known gaps.
 - [Quantum curriculum research](docs/quantum-curriculum.md) — beginner/intermediate/advanced map, learning paths, sources.
+- [Fuller 51-lesson expansion map](docs/quantum-curriculum-full.md) — research artifact with the full target path; not the shipped 29-lesson catalog.
 - [Activity log](docs/ACTIVITY_LOG.md) — what was done and verified, phase by phase.
 
 ## Known limits

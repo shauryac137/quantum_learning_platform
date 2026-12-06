@@ -251,7 +251,7 @@ The app also has:
 
 - **Learners**: use Path A for a gentle start, Path B for code, Path C for theory, Path D for hardware, Path E for applications. Use the Cute Qubit courses as the first pass, then follow the named external resources for depth.
 - **Instructors**: use the checklist in §4 as a scope document; the Cute Qubit map in §5 shows where the app is strong and where it is thin.
-- **Contributors**: the next highest-value additions are (1) a linear-algebra prerequisite, (2) more algorithm labs, (3) QEC depth, and (4) a Qiskit/code-lab mode. Add content in the same `server/curriculum.json` shape so the catalog, player, admin, and tests pick it up automatically.
+- **Contributors:** the next highest-value additions are (1) a linear-algebra prerequisite, (2) more algorithm labs, (3) QEC depth, and (4) a Qiskit/code-lab mode. Add content in the same `server/curriculum.json` shape so the catalog, player, admin, and tests pick it up automatically. For a fuller 51-lesson expansion target, see [`quantum-curriculum-full.md`](quantum-curriculum-full.md).
 
 ## 10. Honest limitations
 

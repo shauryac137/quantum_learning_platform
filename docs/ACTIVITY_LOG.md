@@ -115,6 +115,14 @@ The user asked for four things:
 - Updated the Settings/README copy: admin-authored content is English unless Hindi is provided; the default catalog is fully Hindi.
 - Verification: `tsc --noEmit` clean, `npm test` **28 passed** (was 27), and a content coverage check across all 29 lessons.
 
+## Phase 10 — Research fan-out and full expansion map
+
+- Dispatched a research subagent for a deep all-levels quantum curriculum: 6 courses, modules, lesson descriptions, key concepts, prerequisites, XP/duration, lab mappings, misconceptions, assessment ideas, and sources.
+- The research produced a **51-lesson** target map (6 courses, 22 modules, ~120–130 h, ~5,400 XP). The shipped app still has **29 lessons**; this is a documented expansion target, not an app change.
+- Added `docs/quantum-curriculum-full.md` with the full 51-lesson map, misconceptions, assessment/capstone ideas, sources, and a scope note distinguishing it from the shipped catalog.
+- Linked the expansion map from `docs/quantum-curriculum.md` and the README.
+- No app or test changes in this phase; the verification snapshot remains **28 passed**, typecheck clean, and production build passed.
+
 ## Verification snapshot
 
 - `npm test` → 28 passed.
