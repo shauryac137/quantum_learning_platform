@@ -35,7 +35,7 @@ export const LessonCard: React.FC<LessonCardProps> = ({
           className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full ${
             completed
               ? 'bg-[#1F5A4A] text-white'
-              : 'bg-[#1F5A4A]/10 text-[#1F5A4A]'
+              : 'bg-[#1F5A4A]/10 text-[#1F5A4A] dark:text-emerald-300'
           }`}
         >
           {completed ? 'Completed ✓' : `${Math.round(progress)}%`}

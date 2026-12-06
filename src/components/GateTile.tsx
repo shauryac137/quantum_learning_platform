@@ -42,7 +42,6 @@ export const GateTile: React.FC<GateTileProps> = ({
       draggable={draggable}
       onDragStart={onDragStart}
       onClick={onClick}
-      aria-label={`${meta.label} gate: ${meta.short}`}
       aria-pressed={selected}
       title={`${meta.label} — ${meta.short} (Drag onto a wire or click to select)`}
       className={`group flex items-center gap-2 px-3 py-1.5 rounded-xl border text-xs font-bold transition-all ${

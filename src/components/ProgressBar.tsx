@@ -27,7 +27,9 @@ export const ProgressBar: React.FC<ProgressBarProps> = ({
           tone === 'amber' ? 'bg-amber-950/60 border border-amber-500/20' : 'bg-[#1F5A4A]/15'
         }`}
         role="progressbar"
-        aria-valuenow={Math.round(clamped)}
+                aria-label={label ?? 'Progress'}
+                aria-valuetext={`${Math.round(clamped)}%`}
+                aria-valuenow={Math.round(clamped)}
         aria-valuemin={0}
         aria-valuemax={100}
       >

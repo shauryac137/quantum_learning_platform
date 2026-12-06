@@ -4,7 +4,15 @@ import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { CheckCircle2, Sparkles } from 'lucide-react';
 import { QubiMascot, type QubiMood } from './QubiMascot';
 import { TermTooltip } from './TermTooltip';
-import { applySingleQubitMatrix, cAbsSq, createZeroState, getGateMatrix, type Complex } from '../quantum/simulator';
+import {
+  applyCNOT,
+    applySingleQubitMatrix,
+    cAbsSq,
+    createZeroState,
+    getGateMatrix,
+    isStateEntangled,
+    type Complex,
+  } from '../quantum/simulator';
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -125,15 +133,15 @@ const STORIES: ConceptStory[] = [
       },
       {
         title: '3. Waves Cancel & Amplify!',
-        body: 'Apply a second H gate: the |0⟩ waves cancel to zero, while the |1⟩ waves double up—landing at 100% |1⟩!',
-        mood: 'awake',
-        visualLabel: 'H · Z · H |0⟩ = |1⟩ (100%!)',
-        bar0: 0,
-        bar1: 100,
-        highlight: 'Constructive interference!',
-      },
-    ],
-    miniTaskPrompt: 'Mini-task: Click H → Z → H in order below to steer Qubi to 100% |1⟩!',
+        body: 'Apply a second H gate: the |0⟩ waves cancel to zero, while the |1⟩ waves double up—landing at 100% |10⟩ (first qubit 1)!',
+                mood: 'awake',
+                visualLabel: 'H · Z · H |00⟩ = |10⟩ (100% on q0)',
+                bar0: 0,
+                bar1: 100,
+                highlight: 'Constructive interference!',
+              },
+            ],
+            miniTaskPrompt: 'Mini-task: Click Apply H Gate, then Apply Z (Phase Flip), then Apply H Gate again to steer the first qubit to 100% |10⟩!',
     recap: 'Quantum algorithms choreograph interference so wrong answers cancel out and the right answer wins.',
   },
   {
@@ -153,12 +161,12 @@ const STORIES: ConceptStory[] = [
       {
         title: '2. The Tap of Measurement',
         body: 'Measuring forces nature to pick one classical answer: 0 (sleepy) or 1 (wide awake).',
-        mood: 'awake',
-        visualLabel: 'Collapsed to |1⟩!',
-        bar0: 0,
-        bar1: 100,
-        highlight: 'Wave collapsed',
-      },
+                mood: 'awake',
+                visualLabel: 'Collapsed to |10⟩ or |00⟩!',
+                bar0: 0,
+                bar1: 100,
+                highlight: 'Wave collapsed',
+              },
       {
         title: '3. Why We Run Many Shots',
         body: 'Because one measurement gives only a single 0 or 1, quantum computers run the circuit hundreds of times to see the pattern.',
@@ -169,8 +177,8 @@ const STORIES: ConceptStory[] = [
         highlight: 'Probabilities emerge',
       },
     ],
-    miniTaskPrompt: 'Mini-task: Spin Qubi with H, then click "Measure!" to watch collapse.',
-    recap: 'Measurement turns fragile quantum possibilities into a single solid classical 0 or 1.',
+    miniTaskPrompt: 'Mini-task: Spin Qubi with H, then click "Measure!" to watch it collapse to |10⟩ or |00⟩.',
+        recap: 'Measurement turns fragile quantum possibilities into a single solid classical 0 or 1.',
   },
 ];
 
@@ -188,10 +196,9 @@ export const ScrollLessons: React.FC<ScrollLessonsProps> = ({
   const beatRefs = useRef<(HTMLDivElement | null)[]>([]);
 
   // Mini-task live state
-  const [miniState, setMiniState] = useState<Complex[]>(() => createZeroState(1));
-  const [miniEntangled, setMiniEntangled] = useState(false);
-  const [miniMeasured, setMiniMeasured] = useState<0 | 1 | null>(null);
-  const [miniLog, setMiniLog] = useState<string[]>([]);
+    const [miniState, setMiniState] = useState<Complex[]>(() => createZeroState(2));
+    const [miniMeasured, setMiniMeasured] = useState<0 | 1 | null>(null);
+    const [miniLog, setMiniLog] = useState<string[]>([]);
 
   const story = STORIES.find((s) => s.id === activeStoryId) ?? STORIES[0];
   const beat = story.beats[activeBeat] ?? story.beats[0];
@@ -199,9 +206,8 @@ export const ScrollLessons: React.FC<ScrollLessonsProps> = ({
   // Reset mini-task on story switch
   useEffect(() => {
     setActiveBeat(0);
-    setMiniState(createZeroState(1));
-    setMiniEntangled(false);
-    setMiniMeasured(null);
+    setMiniState(createZeroState(2));
+        setMiniMeasured(null);
     setMiniLog([]);
   }, [activeStoryId]);
 
@@ -222,14 +228,15 @@ export const ScrollLessons: React.FC<ScrollLessonsProps> = ({
     return () => ctx.revert();
   }, [activeStoryId]);
 
-  const p0 = Math.round(cAbsSq(miniState[0]) * 100);
-  const p1 = Math.round(cAbsSq(miniState[1]) * 100);
+  const p0 = Math.round((cAbsSq(miniState[0]) + cAbsSq(miniState[1])) * 100);
+    const p1 = Math.round((cAbsSq(miniState[2]) + cAbsSq(miniState[3])) * 100);
+    const miniIsEntangled = isStateEntangled(miniState, 2);
 
-  const isMiniComplete =
-    (story.id === 'superposition' && Math.abs(p0 - 50) <= 2) ||
-    (story.id === 'entanglement' && miniEntangled) ||
-    (story.id === 'interference' && p1 >= 98 && miniLog.includes('Z')) ||
-    (story.id === 'measurement' && miniMeasured !== null);
+    const isMiniComplete =
+      (story.id === 'superposition' && Math.abs(p0 - 50) <= 2) ||
+      (story.id === 'entanglement' && miniIsEntangled) ||
+      (story.id === 'interference' && p1 >= 98 && miniLog.includes('Z')) ||
+      (story.id === 'measurement' && miniMeasured !== null);
 
   useEffect(() => {
     if (isMiniComplete && !completedLessons.includes(story.id)) {
@@ -286,7 +293,7 @@ export const ScrollLessons: React.FC<ScrollLessonsProps> = ({
                   : 'opacity-70 hover:opacity-100'
               }`}
             >
-              <span className={`inline-block px-2.5 py-0.5 rounded-full text-[11px] font-bold ${story.tint} text-[#1E2A26] mb-2`}>
+              <span className={`inline-block px-2.5 py-0.5 rounded-full text-[11px] font-bold ${story.tint} text-[#1E2A26] dark:text-slate-100 mb-2`}>
                 Beat {idx + 1} of {story.beats.length}
               </span>
               <h3 className="text-lg font-extrabold mb-2">{b.title}</h3>
@@ -308,7 +315,7 @@ export const ScrollLessons: React.FC<ScrollLessonsProps> = ({
                   type="button"
                   onClick={() => {
                     setMiniMeasured(null);
-                    setMiniState((prev) => applySingleQubitMatrix(prev, 1, 0, getGateMatrix('H')));
+                    setMiniState((prev) => applySingleQubitMatrix(prev, 2, 0, getGateMatrix('H')));
                     setMiniLog((l) => [...l, 'H']);
                   }}
                   className="btn-sage px-4 py-2 text-xs"
@@ -320,7 +327,7 @@ export const ScrollLessons: React.FC<ScrollLessonsProps> = ({
                 <button
                   type="button"
                   onClick={() => {
-                    setMiniState((prev) => applySingleQubitMatrix(prev, 1, 0, getGateMatrix('Z')));
+                    setMiniState((prev) => applySingleQubitMatrix(prev, 2, 0, getGateMatrix('Z')));
                     setMiniLog((l) => [...l, 'Z']);
                   }}
                   className="px-4 py-2 rounded-full bg-purple-700 text-white text-xs font-bold hover:brightness-110"
@@ -333,7 +340,7 @@ export const ScrollLessons: React.FC<ScrollLessonsProps> = ({
                   <button
                     type="button"
                     onClick={() => {
-                      setMiniState((prev) => applySingleQubitMatrix(prev, 1, 0, getGateMatrix('H')));
+                      setMiniState((prev) => applySingleQubitMatrix(prev, 2, 0, getGateMatrix('H')));
                       setMiniLog((l) => [...l, 'H']);
                     }}
                     className="btn-sage px-4 py-2 text-xs"
@@ -341,23 +348,30 @@ export const ScrollLessons: React.FC<ScrollLessonsProps> = ({
                     1. Spin Qubi (H)
                   </button>
                   <button
-                    type="button"
-                    onClick={() => {
-                      if (miniLog.includes('H')) setMiniEntangled(true);
-                    }}
-                    className="btn-amber px-4 py-2 text-xs"
-                  >
-                    2. Link with CNOT
-                  </button>
+                                      type="button"
+                                      onClick={() => {
+                                        if (!miniLog.includes('H')) return;
+                                        setMiniState((prev) => applyCNOT(prev, 2, 0, 1));
+                                                                                setMiniLog((l) => [...l, 'CNOT']);
+                                                                              }}
+                                      disabled={!miniLog.includes('H')}
+                                      className="btn-amber px-4 py-2 text-xs disabled:opacity-40 disabled:cursor-not-allowed"
+                                    >
+                                      2. Link with CNOT
+                                    </button>
                 </>
               )}
               {story.id === 'measurement' && (
                 <button
                   type="button"
                   onClick={() => {
-                    const out: 0 | 1 = Math.random() * 100 < p0 ? 0 : 1;
-                    setMiniMeasured(out);
-                  }}
+                                      const outcome: 0 | 1 = Math.random() * 100 < p0 ? 0 : 1;
+                                      const collapsed = createZeroState(2);
+                                      collapsed[outcome === 0 ? 0 : 2] = { re: 1, im: 0 };
+                                      setMiniState(collapsed);
+                                      setMiniMeasured(outcome);
+                                      setMiniLog((l) => [...l, 'M']);
+                                    }}
                   className="btn-amber px-4 py-2 text-xs"
                 >
                   Measure!
@@ -366,9 +380,8 @@ export const ScrollLessons: React.FC<ScrollLessonsProps> = ({
               <button
                 type="button"
                 onClick={() => {
-                  setMiniState(createZeroState(1));
-                  setMiniEntangled(false);
-                  setMiniMeasured(null);
+                  setMiniState(createZeroState(2));
+                      setMiniMeasured(null);
                   setMiniLog([]);
                 }}
                 className="px-3.5 py-2 rounded-full border border-[var(--sage-border)] text-xs font-bold"

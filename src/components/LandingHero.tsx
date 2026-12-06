@@ -8,9 +8,11 @@ interface LandingHeroProps {
   lang: Language;
   onStart: () => void;
   onOpenBloch: () => void;
+  onCourses: () => void;
+  onSignIn: () => void;
 }
 
-export const LandingHero: React.FC<LandingHeroProps> = ({ lang, onStart, onOpenBloch }) => {
+export const LandingHero: React.FC<LandingHeroProps> = ({ lang, onStart, onOpenBloch, onCourses, onSignIn }) => {
   const [cursorOffset, setCursorOffset] = useState({ x: 0.2, y: 0.1 });
 
   const handleMouseMove = (e: React.MouseEvent<HTMLElement>) => {
@@ -54,24 +56,35 @@ export const LandingHero: React.FC<LandingHeroProps> = ({ lang, onStart, onOpenB
       </svg>
 
       {/* Top Bar */}
-      <header className="relative z-10 flex items-center justify-between max-w-6xl w-full mx-auto">
-        <div className="flex items-center gap-3">
-          <QubiMascot mood="superposition" size={42} />
-          <span className="font-display font-extrabold text-lg tracking-wide text-amber-300">
-            CUTE QUBIT
-          </span>
-        </div>
-        <button
-          type="button"
-          onClick={onStart}
-          className="px-4 py-2 rounded-full text-xs font-bold border border-amber-400/40 text-amber-200 hover:bg-amber-400/15 transition"
-        >
-          Open Dashboard →
-        </button>
-      </header>
+      <header role="banner" className="relative z-10 flex items-center justify-between max-w-6xl w-full mx-auto">
+              <div className="flex items-center gap-3">
+                <QubiMascot mood="superposition" size={42} />
+                <span className="font-display font-extrabold text-lg tracking-wide text-amber-300">
+                  CUTE QUBIT
+                </span>
+              </div>
+              <nav aria-label="Landing page actions">
+                              <div className="flex items-center gap-2">
+                                <button
+                                  type="button"
+                                  onClick={onCourses}
+                                  className="px-4 py-2 rounded-full text-xs font-bold border border-amber-400/40 text-amber-200 hover:bg-amber-400/15 transition"
+                                >
+                                  Explore courses
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={onSignIn}
+                                  className="px-4 py-2 rounded-full text-xs font-bold bg-amber-400 text-[#07090D] hover:bg-amber-300 transition"
+                                >
+                                  Sign in / Join
+                                </button>
+                              </div>
+                            </nav>
+            </header>
 
-      {/* Hero Centerpiece */}
-      <div className="relative z-10 max-w-6xl w-full mx-auto grid lg:grid-cols-12 gap-10 items-center my-auto py-10">
+            {/* Hero Centerpiece */}
+            <main className="relative z-10 max-w-6xl w-full mx-auto grid lg:grid-cols-12 gap-10 items-center my-auto py-10">
         <div className="lg:col-span-7 space-y-6 text-center lg:text-left">
           <span className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-amber-500/15 border border-amber-400/35 text-amber-300 text-xs font-bold">
             <Sparkles size={13} /> Cozy, beginner-first quantum study space
@@ -114,10 +127,10 @@ export const LandingHero: React.FC<LandingHeroProps> = ({ lang, onStart, onOpenB
             </p>
           </div>
         </div>
-      </div>
+      </main>
 
-      {/* Bottom strip */}
-      <footer className="relative z-10 max-w-6xl w-full mx-auto flex flex-wrap justify-between items-center gap-3 text-xs text-slate-400 border-t border-amber-500/15 pt-4">
+            {/* Bottom strip */}
+      <footer role="contentinfo" className="relative z-10 max-w-6xl w-full mx-auto flex flex-wrap justify-between items-center gap-3 text-xs text-slate-400 border-t border-amber-500/15 pt-4">
         <span>Real client-side quantum statevector simulator • Zero setup</span>
         <span>Sage UI + Circuit Glow Panels • English / हिंदी</span>
       </footer>

@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useId } from 'react';
 
 export type QubiMood = 'sleepy' | 'awake' | 'superposition' | 'entangled' | 'cheering' | 'loading';
 
@@ -24,6 +24,11 @@ export const QubiMascot: React.FC<QubiMascotProps> = ({
   className = '',
 }) => {
   const isEntangled = mood === 'entangled';
+  const uid = useId().replace(/[^a-zA-Z0-9_-]/g, '');
+  const amberId = `qubiAmber-${uid}`;
+  const sageId = `qubiSage-${uid}`;
+  const splitId = `qubiSplit-${uid}`;
+  const glowId = `qubiGlow-${uid}`;
   const viewWidth = isEntangled ? 190 : 120;
   const height = size;
   const width = isEntangled ? Math.round(size * (190 / 120)) : size;
@@ -48,23 +53,23 @@ export const QubiMascot: React.FC<QubiMascotProps> = ({
       className={`select-none ${className}`}
     >
       <defs>
-        <radialGradient id="qubiAmber" cx="35%" cy="30%" r="70%">
+        <radialGradient id={amberId} cx="35%" cy="30%" r="70%">
           <stop offset="0%" stopColor="#FFE09E" />
           <stop offset="65%" stopColor="#FFA726" />
           <stop offset="100%" stopColor="#C77B30" />
         </radialGradient>
-        <radialGradient id="qubiSage" cx="35%" cy="30%" r="70%">
+        <radialGradient id={sageId} cx="35%" cy="30%" r="70%">
           <stop offset="0%" stopColor="#B6E3D4" />
           <stop offset="70%" stopColor="#5BB59B" />
           <stop offset="100%" stopColor="#1F5A4A" />
         </radialGradient>
-        <linearGradient id="qubiSplit" x1="0%" y1="0%" x2="100%" y2="100%">
+        <linearGradient id={splitId} x1="0%" y1="0%" x2="100%" y2="100%">
           <stop offset="0%" stopColor="#FFC15E" />
           <stop offset="50%" stopColor="#FFA726" />
           <stop offset="50%" stopColor="#72C9B0" />
           <stop offset="100%" stopColor="#1F5A4A" />
         </linearGradient>
-        <filter id="qubiGlow" x="-30%" y="-30%" width="160%" height="160%">
+        <filter id={glowId} x="-30%" y="-30%" width="160%" height="160%">
           <feGaussianBlur stdDeviation="4" result="blur" />
           <feMerge>
             <feMergeNode in="blur" />
@@ -90,11 +95,11 @@ export const QubiMascot: React.FC<QubiMascotProps> = ({
             stroke="#FFC15E"
             strokeWidth="4"
             strokeLinecap="round"
-            filter="url(#qubiGlow)"
+            filter={`url(#${glowId})`}
           />
           <circle cx="100" cy="64" r="3.5" fill="#FFC15E" />
           <g transform="translate(82, 12) scale(0.82)">
-            <ellipse cx="60" cy="62" rx="38" ry="35" fill="url(#qubiAmber)" stroke="#FFE8B5" strokeWidth="2" />
+            <ellipse cx="60" cy="62" rx="38" ry="35" fill={`url(#${amberId})`} stroke="#FFE8B5" strokeWidth="2" />
             <circle cx="48" cy="57" r="6" fill="#1E2A26" />
             <circle cx="72" cy="57" r="6" fill="#1E2A26" />
             <circle cx="50" cy="55" r="2" fill="#FFF" />
@@ -107,15 +112,15 @@ export const QubiMascot: React.FC<QubiMascotProps> = ({
       )}
 
       {/* Main Qubi Body */}
-      <g filter={mood !== 'sleepy' ? 'url(#qubiGlow)' : undefined}>
+      <g filter={mood !== 'sleepy' ? `url(#${glowId})` : undefined}>
         <path
           d="M 60 22 C 86 22 100 40 100 63 C 100 86 84 98 60 98 C 36 98 20 86 20 63 C 20 40 34 22 60 22 Z"
           fill={
             mood === 'sleepy'
-              ? 'url(#qubiSage)'
+              ? `url(#${sageId})`
               : mood === 'superposition' || mood === 'loading'
-                ? 'url(#qubiSplit)'
-                : 'url(#qubiAmber)'
+                ? `url(#${splitId})`
+                : `url(#${amberId})`
           }
           stroke="#FFF8EB"
           strokeWidth="2.5"

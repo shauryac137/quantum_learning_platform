@@ -19,8 +19,9 @@ export const AlgorithmsView: React.FC<AlgorithmsViewProps> = ({ onLoadCircuitInL
   // Grover state
   const [groverTarget, setGroverTarget] = useState(5); // |101>
   const [groverStep, setGroverStep] = useState(0);
-  const groverFrames = useMemo(() => getGroverIterations(3, groverTarget, 3), [groverTarget]);
-  const groverFrame = groverFrames[groverStep];
+  const groverFrames = useMemo(() => getGroverIterations(3, groverTarget), [groverTarget]);
+    const groverIterations = groverFrames.length - 1;
+    const groverFrame = groverFrames[groverStep];
 
   // Deutsch-Jozsa state
   const [djOracle, setDjOracle] = useState<'constant' | 'balanced'>('balanced');
@@ -133,15 +134,16 @@ export const AlgorithmsView: React.FC<AlgorithmsViewProps> = ({ onLoadCircuitInL
               </span>
               <h3 className="text-xl font-extrabold text-white">
                 <TermTooltip term="Grover's Search">Grover’s Search</TermTooltip>
-              </h3>
-            </div>
-            <button
-              type="button"
-              onClick={handleOpenCircuit}
-              className="btn-amber inline-flex items-center gap-1.5 px-4 py-2 text-xs"
-            >
-              <Cpu size={14} /> See it as a circuit
-            </button>
+                              </h3>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={handleOpenCircuit}
+                              className="btn-amber inline-flex items-center gap-1.5 px-4 py-2 text-xs"
+                              title="Loads a fixed 2-qubit |11⟩ example, separate from the 3-qubit walkthrough above"
+                            >
+                              <Cpu size={14} /> See 2-qubit example
+                            </button>
           </div>
 
           <div className="flex flex-wrap items-center justify-between gap-3 circuit-subpanel p-3.5 text-xs">
@@ -174,12 +176,12 @@ export const AlgorithmsView: React.FC<AlgorithmsViewProps> = ({ onLoadCircuitInL
                 <SkipBack size={13} /> Back
               </button>
               <span className="font-mono-code text-amber-300 font-bold px-2">
-                Iteration {groverStep} / 3
-              </span>
-              <button
-                type="button"
-                disabled={groverStep === 3}
-                onClick={() => setGroverStep((s) => Math.min(3, s + 1))}
+                              Iteration {groverStep} / {groverIterations}
+                            </span>
+                            <button
+                              type="button"
+                              disabled={groverStep === groverIterations}
+                              onClick={() => setGroverStep((s) => Math.min(groverIterations, s + 1))}
                 className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-amber-400 text-[#07090D] font-bold disabled:opacity-40"
               >
                 Next <SkipForward size={13} />
@@ -317,16 +319,17 @@ export const AlgorithmsView: React.FC<AlgorithmsViewProps> = ({ onLoadCircuitInL
               </span>
               <h3 className="text-xl font-extrabold text-white">
                 <TermTooltip term="Shor's Algorithm">Shor’s Algorithm</TermTooltip> (Factoring N = 15)
-              </h3>
-            </div>
-            <button
-              type="button"
-              onClick={handleOpenCircuit}
-              className="btn-amber inline-flex items-center gap-1.5 px-4 py-2 text-xs"
-            >
-              <Cpu size={14} /> See it as a circuit
-            </button>
-          </div>
+                            </h3>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={handleOpenCircuit}
+                            className="btn-amber inline-flex items-center gap-1.5 px-4 py-2 text-xs"
+                            title="Loads a fixed 3-qubit schematic entanglement demo, not a period-finding circuit"
+                          >
+                            <Cpu size={14} /> See non-representative circuit
+                          </button>
+                        </div>
 
           <div className="flex justify-end gap-2 text-xs">
             <button
@@ -348,7 +351,11 @@ export const AlgorithmsView: React.FC<AlgorithmsViewProps> = ({ onLoadCircuitInL
             </button>
           </div>
 
-          <div className="grid grid-cols-4 sm:grid-cols-8 gap-2 circuit-subpanel p-4 text-center">
+                    <p className="text-[11px] text-amber-200/80">
+                      This loads a schematic entanglement demo, not a period-finding circuit; it does not factor 15.
+                    </p>
+
+                    <div className="grid grid-cols-4 sm:grid-cols-8 gap-2 circuit-subpanel p-4 text-center">
             {shorPowers.map((val, x) => {
               const highlightPeriod = shorStep >= 2 && x % 4 === 0;
               return (

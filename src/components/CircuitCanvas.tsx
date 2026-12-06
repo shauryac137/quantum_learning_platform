@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Play, RotateCcw, SkipBack, SkipForward, Trash2 } from 'lucide-react';
 import type { CircuitOp, GateType } from '../quantum/simulator';
 import { GATE_META, GateTile } from './GateTile';
@@ -57,51 +57,79 @@ export const CircuitCanvas: React.FC<CircuitCanvasProps> = ({
   const [selectedGate, setSelectedGate] = useState<GateType>(allowedGates[0] ?? 'H');
   const [rotationDeg, setRotationDeg] = useState(90);
   const [pendingControl, setPendingControl] = useState<{ step: number; qubit: number; gate: GateType } | null>(null);
-  const [dragHoverCell, setDragHoverCell] = useState<string | null>(null);
+    const [dragHoverCell, setDragHoverCell] = useState<string | null>(null);
+    const [conflict, setConflict] = useState<string | null>(null);
 
-  const activeGate = allowedGates.includes(selectedGate) ? selectedGate : allowedGates[0];
-  const isRotationSelected = activeGate === 'RX' || activeGate === 'RY' || activeGate === 'RZ';
+    // External lab changes (presets, switching puzzles) must not leave a stale
+    // two-qubit gate placement or conflict message behind.
+    useEffect(() => {
+      setPendingControl(null);
+      setConflict(null);
+    }, [ops]);
+
+    const activeGate = allowedGates.includes(selectedGate) ? selectedGate : allowedGates[0];
+    const isRotationSelected = activeGate === 'RX' || activeGate === 'RY' || activeGate === 'RZ';
+
+    const opQubits = (op: CircuitOp): number[] =>
+      op.control !== undefined ? [op.control, op.target] : [op.target];
+
+    const conflictsInStep = (step: number, qubits: number[], excludeId?: string): CircuitOp[] =>
+      ops.filter(
+        (op) =>
+          op.id !== excludeId &&
+          op.step === step &&
+          opQubits(op).some((qubit) => qubits.includes(qubit)),
+      );
+
+    const clampQubit = (value: number): number => Math.max(0, Math.min(numQubits - 1, value));
 
   const getOpAt = (step: number, qubit: number): CircuitOp | undefined =>
     ops.find((o) => o.step === step && (o.target === qubit || o.control === qubit));
 
   const placeGateAt = (gate: GateType, step: number, qubit: number, customAngle?: number) => {
     if (TWO_QUBIT_GATES.has(gate)) {
-      if (numQubits < 2) return;
-      if (pendingControl && pendingControl.step === step && pendingControl.gate === gate) {
-        if (pendingControl.qubit === qubit) {
-          setPendingControl(null);
+          if (numQubits < 2) return;
+          if (pendingControl && pendingControl.step === step && pendingControl.gate === gate) {
+            if (pendingControl.qubit === qubit) {
+              setPendingControl(null);
+              setConflict(null);
+              return;
+            }
+            const conflicts = conflictsInStep(step, [pendingControl.qubit, qubit]);
+            if (conflicts.length > 0) {
+              setConflict(
+                `Step ${step + 1}: q${pendingControl.qubit} and q${qubit} are not both free in the same step. Choose another step.`,
+              );
+              return;
+            }
+            onChangeOps([
+              ...ops,
+              {
+                id: `${Date.now()}-${Math.random()}`,
+                gate,
+                control: pendingControl.qubit,
+                target: qubit,
+                step,
+              },
+            ]);
+            setPendingControl(null);
+            setConflict(null);
+            return;
+          }
+          if (conflictsInStep(step, [qubit]).length > 0) {
+            setConflict(
+              `Step ${step + 1}: q${qubit} already has an operation. Choose an empty step for the two-qubit gate.`,
+            );
+            return;
+          }
+          setPendingControl({ step, qubit, gate });
+          setConflict(null);
           return;
         }
-        const cleaned = ops.filter(
-          (o) =>
-            !(
-              o.step === step &&
-              (o.target === pendingControl.qubit ||
-                o.control === pendingControl.qubit ||
-                o.target === qubit ||
-                o.control === qubit)
-            ),
-        );
-        onChangeOps([
-          ...cleaned,
-          {
-            id: `${Date.now()}-${Math.random()}`,
-            gate,
-            control: pendingControl.qubit,
-            target: qubit,
-            step,
-          },
-        ]);
-        setPendingControl(null);
-        return;
-      }
-      setPendingControl({ step, qubit, gate });
-      return;
-    }
 
     setPendingControl(null);
-    const existing = getOpAt(step, qubit);
+        setConflict(null);
+        const existing = getOpAt(step, qubit);
     const cleaned = existing ? ops.filter((o) => o.id !== existing.id) : ops;
     const angle =
       gate === 'RX' || gate === 'RY' || gate === 'RZ'
@@ -121,14 +149,22 @@ export const CircuitCanvas: React.FC<CircuitCanvasProps> = ({
   };
 
   const handleCellClick = (step: number, qubit: number) => {
-    const existing = getOpAt(step, qubit);
-    if (existing && !pendingControl) {
-      // Clicking an occupied cell deletes it cleanly
-      onChangeOps(ops.filter((o) => o.id !== existing.id));
-      return;
-    }
-    placeGateAt(activeGate, step, qubit);
-  };
+      const existing = getOpAt(step, qubit);
+      if (existing && !pendingControl) {
+        if (TWO_QUBIT_GATES.has(activeGate)) {
+          setConflict(
+            `Step ${step + 1}: q${qubit} already has an operation. Choose an empty step for the two-qubit gate.`,
+          );
+          return;
+        }
+        // Clicking an occupied cell clears a single-qubit placement cleanly.
+        onChangeOps(ops.filter((o) => o.id !== existing.id));
+        setConflict(null);
+        return;
+      }
+      setConflict(null);
+      placeGateAt(activeGate, step, qubit);
+    };
 
   const handleDropOnCell = (e: React.DragEvent<HTMLButtonElement>, step: number, qubit: number) => {
     e.preventDefault();
@@ -137,45 +173,80 @@ export const CircuitCanvas: React.FC<CircuitCanvasProps> = ({
     if (!payload) return;
 
     if (payload.startsWith('MOVE:')) {
-      const opId = payload.slice(5);
-      const moving = ops.find((o) => o.id === opId);
-      if (!moving) return;
+          const [opId, dragRole = 'control'] = payload.slice(5).split(':');
+          const moving = ops.find((o) => o.id === opId);
+          if (!moving) return;
 
-      // Remove collisions at destination
-      const withoutTarget = ops.filter((o) => {
-        if (o.id === opId) return false;
-        if (o.step === step && (o.target === qubit || o.control === qubit)) return false;
-        return true;
-      });
+          if (moving.control !== undefined) {
+            const isControlDrag = dragRole !== 'target';
+            let nextControl = isControlDrag
+              ? qubit
+              : clampQubit(moving.control + (qubit - moving.target));
+            let nextTarget = isControlDrag
+              ? clampQubit(moving.target + (qubit - moving.control))
+              : qubit;
 
-      if (moving.control !== undefined) {
-        const delta = moving.target - moving.control;
-        const newTarget = Math.max(0, Math.min(numQubits - 1, qubit + (delta === 0 ? 1 : delta)));
-        const actualTarget = newTarget === qubit ? (qubit + 1) % numQubits : newTarget;
-        onChangeOps([...withoutTarget, { ...moving, step, control: qubit, target: actualTarget }]);
-      } else {
-        onChangeOps([...withoutTarget, { ...moving, step, target: qubit }]);
-      }
-      return;
-    }
+            if (nextControl === nextTarget) {
+              if (isControlDrag) {
+                if (nextTarget + 1 < numQubits) nextTarget += 1;
+                else if (nextTarget - 1 >= 0) nextTarget -= 1;
+                else return;
+              } else {
+                if (nextControl + 1 < numQubits) nextControl += 1;
+                else if (nextControl - 1 >= 0) nextControl -= 1;
+                else return;
+              }
+            }
 
-    if (payload.startsWith('NEW:')) {
-      const gate = payload.slice(4) as GateType;
-      if (TWO_QUBIT_GATES.has(gate)) {
-        if (numQubits < 2) return;
-        const partner = qubit + 1 < numQubits ? qubit + 1 : 0;
-        const cleaned = ops.filter(
-          (o) => !(o.step === step && (o.target === qubit || o.control === qubit || o.target === partner || o.control === partner)),
-        );
-        onChangeOps([
-          ...cleaned,
-          { id: `${Date.now()}-${Math.random()}`, gate, control: qubit, target: partner, step },
-        ]);
-      } else {
-        placeGateAt(gate, step, qubit);
-      }
-    }
-  };
+            const conflicts = conflictsInStep(step, [nextControl, nextTarget], opId);
+            if (conflicts.length > 0) {
+              setConflict(
+                `Step ${step + 1}: the destination has another operation on q${nextControl} or q${nextTarget}. Choose an empty step.`,
+              );
+              return;
+            }
+
+            onChangeOps([
+              ...ops.filter((o) => o.id !== opId),
+              { ...moving, step, control: nextControl, target: nextTarget },
+            ]);
+            setPendingControl(null);
+            setConflict(null);
+            return;
+          }
+
+          // Single-qubit moves replace whatever occupies the destination slot.
+          const withoutTarget = ops.filter(
+            (o) =>
+              o.id !== opId &&
+              !(o.step === step && (o.target === qubit || o.control === qubit)),
+          );
+          onChangeOps([...withoutTarget, { ...moving, step, target: qubit }]);
+                setConflict(null);
+                return;
+              }
+
+        if (payload.startsWith('NEW:')) {
+          const gate = payload.slice(4) as GateType;
+          if (TWO_QUBIT_GATES.has(gate)) {
+            if (numQubits < 2) return;
+            const partner = qubit + 1 < numQubits ? qubit + 1 : 0;
+            if (conflictsInStep(step, [qubit, partner]).length > 0) {
+              setConflict(
+                `Step ${step + 1}: q${qubit} and q${partner} are not both free. Choose an empty step for the two-qubit gate.`,
+              );
+              return;
+            }
+            onChangeOps([
+              ...ops,
+              { id: `${Date.now()}-${Math.random()}`, gate, control: qubit, target: partner, step },
+            ]);
+            setConflict(null);
+          } else {
+            placeGateAt(gate, step, qubit);
+          }
+        }
+      };
 
   return (
     <div className="circuit-glow-panel p-5">
@@ -185,7 +256,7 @@ export const CircuitCanvas: React.FC<CircuitCanvasProps> = ({
           <span className="text-[11px] font-bold uppercase tracking-wider text-amber-400">
             Circuit Glow Canvas
           </span>
-          <h3 className="text-lg font-extrabold text-white">Quantum Circuit Builder</h3>
+          <h2 className="text-lg font-extrabold text-white">Quantum Circuit Builder</h2>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
@@ -199,7 +270,7 @@ export const CircuitCanvas: React.FC<CircuitCanvasProps> = ({
                   className={`px-2.5 py-1 rounded-full font-bold transition ${
                     numQubits === q ? 'bg-amber-400 text-[#07090D]' : 'text-slate-300 hover:text-white'
                   }`}
-                  aria-label={`Use ${q} qubit${q > 1 ? 's' : ''}`}
+                  aria-label={`Use ${q}Q — ${q} qubit${q > 1 ? 's' : ''}`}
                 >
                   {q}Q
                 </button>
@@ -256,7 +327,7 @@ export const CircuitCanvas: React.FC<CircuitCanvasProps> = ({
               type="button"
               onClick={onPrevStep}
               className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#07090D] border border-amber-500/30 text-xs font-bold text-amber-200 hover:border-amber-400"
-              aria-label="Previous step"
+              aria-label="Back — previous step"
             >
               <SkipBack size={13} /> Back
             </button>
@@ -264,7 +335,7 @@ export const CircuitCanvas: React.FC<CircuitCanvasProps> = ({
               type="button"
               onClick={onNextStep}
               className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-amber-400 text-[#07090D] text-xs font-bold hover:brightness-110"
-              aria-label="Next step"
+              aria-label="Next — next step"
             >
               Next <SkipForward size={13} />
             </button>
@@ -280,9 +351,10 @@ export const CircuitCanvas: React.FC<CircuitCanvasProps> = ({
             gate={g}
             selected={activeGate === g}
             onClick={() => {
-              setSelectedGate(g);
-              setPendingControl(null);
-            }}
+                          setSelectedGate(g);
+                          setPendingControl(null);
+                          setConflict(null);
+                        }}
             onDragStart={(e) => {
               e.dataTransfer.setData('text/plain', `NEW:${g}`);
               setSelectedGate(g);
@@ -314,12 +386,13 @@ export const CircuitCanvas: React.FC<CircuitCanvasProps> = ({
         <strong className="text-amber-300">{GATE_META[activeGate].label}:</strong>{' '}
         {GATE_META[activeGate].short}. Drag a gate onto any glowing wire, or click a wire slot!
         {TWO_QUBIT_GATES.has(activeGate) && (
-          <span className="block text-emerald-300 font-semibold mt-0.5">
-            {pendingControl
-              ? `Now click the second qubit in Step ${pendingControl.step + 1} to complete ${pendingControl.gate}.`
-              : `Click first qubit, then second qubit in the same column (or drag & drop to auto-pair).`}
-          </span>
-        )}
+                  <span className="block text-emerald-300 font-semibold mt-0.5">
+                    {pendingControl
+                      ? `Now click an empty second qubit in Step ${pendingControl.step + 1} to complete ${pendingControl.gate}.`
+                      : `Click an empty first qubit, then an empty second qubit in the same step (or drag & drop onto an empty pair).`}
+                  </span>
+                )}
+                {conflict && <span className="block text-rose-300 font-semibold mt-1">{conflict}</span>}
       </div>
 
       {/* Circuit Wire Grid */}
@@ -355,7 +428,18 @@ export const CircuitCanvas: React.FC<CircuitCanvasProps> = ({
                 const minQ = multiOpInStep ? Math.min(multiOpInStep.control ?? 0, multiOpInStep.target) : -1;
                 const maxQ = multiOpInStep ? Math.max(multiOpInStep.control ?? 0, multiOpInStep.target) : -1;
                 const isCtrl = op?.control === q;
-                const isTarg = op?.target === q && op?.control !== undefined;
+                                const isTarg = op?.target === q && op?.control !== undefined;
+                                const cellGlyph = op
+                                  ? op.gate === 'MEASURE'
+                                    ? 'M'
+                                    : op.gate === 'CNOT'
+                                      ? '⊕'
+                                      : op.gate === 'CZ'
+                                        ? 'Z'
+                                        : op.gate === 'SWAP'
+                                          ? '×'
+                                          : op.gate
+                                  : '+';
 
                 return (
                   <button
@@ -368,7 +452,7 @@ export const CircuitCanvas: React.FC<CircuitCanvasProps> = ({
                     }}
                     onDragLeave={() => setDragHoverCell(null)}
                     onDrop={(e) => handleDropOnCell(e, s, q)}
-                    aria-label={`Qubit ${q}, Step ${s + 1}${op ? `, contains ${op.gate}` : ', empty'}`}
+                    aria-label={`Qubit ${q}, Step ${s + 1}, ${cellGlyph}${op ? ` (${op.gate})` : ' — empty'}`}
                     className={`relative h-14 grid place-items-center rounded-xl transition ${
                       isHover
                         ? 'bg-amber-400/20 ring-2 ring-amber-400'
@@ -396,13 +480,13 @@ export const CircuitCanvas: React.FC<CircuitCanvasProps> = ({
                     )}
 
                     {/* Control Dot / SWAP X */}
-                    {isCtrl && op && (
-                      <span
-                        draggable
-                        onDragStart={(e) => {
-                          e.stopPropagation();
-                          e.dataTransfer.setData('text/plain', `MOVE:${op.id}`);
-                        }}
+                                        {isCtrl && op && (
+                                          <span
+                                            draggable
+                                            onDragStart={(e) => {
+                                              e.stopPropagation();
+                                              e.dataTransfer.setData('text/plain', `MOVE:${op.id}:control`);
+                                            }}
                         className={`relative z-10 grid place-items-center ${
                           op.gate === 'SWAP'
                             ? 'w-7 h-7 rounded-full bg-[#07090D] border-2 border-cyan-400 text-cyan-300 font-bold text-xs'
@@ -414,13 +498,13 @@ export const CircuitCanvas: React.FC<CircuitCanvasProps> = ({
                     )}
 
                     {/* Target Node for CNOT / CZ / SWAP */}
-                    {isTarg && op && (
-                      <span
-                        draggable
-                        onDragStart={(e) => {
-                          e.stopPropagation();
-                          e.dataTransfer.setData('text/plain', `MOVE:${op.id}`);
-                        }}
+                                        {isTarg && op && (
+                                          <span
+                                            draggable
+                                            onDragStart={(e) => {
+                                              e.stopPropagation();
+                                              e.dataTransfer.setData('text/plain', `MOVE:${op.id}:target`);
+                                            }}
                         className={`relative z-10 w-8 h-8 rounded-full bg-[#07090D] border-2 grid place-items-center font-bold text-sm ${
                           op.gate === 'SWAP'
                             ? 'border-cyan-400 text-cyan-300'

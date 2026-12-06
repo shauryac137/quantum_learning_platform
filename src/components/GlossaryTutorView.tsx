@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Check, Code2, Copy, MessageCircle, Search, Send } from 'lucide-react';
 import { GLOSSARY } from '../data/glossary';
 import {
@@ -31,6 +31,13 @@ export const GlossaryTutorView: React.FC<GlossaryTutorViewProps> = ({
   const labState = useMemo(() => simulateCircuit(labNumQubits, labOps), [labNumQubits, labOps]);
   const qiskitCode = useMemo(() => exportToQiskit(labNumQubits, labOps), [labNumQubits, labOps]);
   const [copied, setCopied] = useState(false);
+  const copyTimer = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimer.current !== null) window.clearTimeout(copyTimer.current);
+    };
+  }, []);
 
   const [messages, setMessages] = useState<ChatMsg[]>([
     {
@@ -59,14 +66,18 @@ export const GlossaryTutorView: React.FC<GlossaryTutorViewProps> = ({
   };
 
   const copyCode = async () => {
-    try {
-      await navigator.clipboard.writeText(qiskitCode);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 1800);
-    } catch {
-      // ignore clipboard errors in restricted browsers
-    }
-  };
+      if (copyTimer.current !== null) window.clearTimeout(copyTimer.current);
+      try {
+        await navigator.clipboard.writeText(qiskitCode);
+        setCopied(true);
+        copyTimer.current = window.setTimeout(() => {
+          copyTimer.current = null;
+          setCopied(false);
+        }, 1800);
+      } catch {
+        // ignore clipboard errors in restricted browsers
+      }
+    };
 
   return (
     <div className="space-y-6">
@@ -166,7 +177,7 @@ export const GlossaryTutorView: React.FC<GlossaryTutorViewProps> = ({
             </button>
           </div>
 
-          <pre className="circuit-subpanel p-3.5 text-[11px] leading-relaxed text-amber-100 overflow-x-auto max-h-64">
+          <pre tabIndex={0} role="region" aria-label="Circuit transcript" className="circuit-subpanel p-3.5 text-[11px] leading-relaxed text-amber-100 overflow-x-auto max-h-64">
             <code>{qiskitCode}</code>
           </pre>
 
@@ -221,7 +232,7 @@ export const GlossaryTutorView: React.FC<GlossaryTutorViewProps> = ({
             >
               <div className="flex items-center justify-between">
                 <h4 className="font-extrabold text-sm">{item.term}</h4>
-                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#1F5A4A]/15 text-[#1F5A4A] dark:text-emerald-300">
+                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#1F5A4A]/15 text-emerald-900 dark:text-emerald-300">
                   {item.category}
                 </span>
               </div>

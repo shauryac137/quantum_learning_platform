@@ -132,8 +132,9 @@ export const ProbabilityChart: React.FC<ProbabilityChartProps> = ({
                     ? `conic-gradient(from 0deg, hsl(${wheelHue}, 90%, 58%), hsl(${(wheelHue + 60) % 360}, 85%, 52%), hsl(${wheelHue}, 90%, 58%))`
                     : 'rgba(148,163,184,0.15)',
                 }}
-                title={idealPct > 0.05 ? `Phase angle: ${phaseDeg}°` : 'Zero amplitude'}
-                aria-label={`Phase ${phaseDeg} degrees`}
+                role="img"
+                                title={idealPct > 0.05 ? `Phase angle: ${phaseDeg}°` : 'Zero amplitude'}
+                                aria-label={`Phase ${phaseDeg} degrees`}
               >
                 <span
                   className="absolute top-1/2 left-1/2 w-2.5 h-[2px] bg-[#07090D] origin-left -translate-y-1/2"

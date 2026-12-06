@@ -70,15 +70,20 @@ export const EntanglementPlayground: React.FC<EntanglementPlaygroundProps> = ({
     setLiveState(simulateCircuit(2, ops));
     setMeasuredA(null);
     setMeasuredB(null);
+    setTally({ '00': 0, '01': 0, '10': 0, '11': 0 });
   };
 
   const measureQubit = (q: 0 | 1) => {
     let working = liveState;
     if (measuredA !== null && measuredB !== null) {
-      working = simulateCircuit(2, ops);
-      setMeasuredA(null);
-      setMeasuredB(null);
-    }
+          const freshState = simulateCircuit(2, ops);
+          const { outcome, nextState } = collapseSingleQubit(freshState, 2, q);
+          setLiveState(nextState);
+          setMeasuredA(q === 0 ? outcome : null);
+          setMeasuredB(q === 1 ? outcome : null);
+          setTally({ '00': 0, '01': 0, '10': 0, '11': 0 });
+          return;
+        }
     const { outcome, nextState } = collapseSingleQubit(working, 2, q);
     setLiveState(nextState);
     if (q === 0) {
@@ -99,6 +104,8 @@ export const EntanglementPlayground: React.FC<EntanglementPlaygroundProps> = ({
   const runTrials = (count: number) => {
     const freshState = simulateCircuit(2, ops);
     const counts = sampleShots(freshState, 2, count);
+    setMeasuredA(null);
+    setMeasuredB(null);
     setTally((prev) => ({
       '00': prev['00'] + (counts['00'] ?? 0),
       '01': prev['01'] + (counts['01'] ?? 0),
@@ -150,7 +157,7 @@ export const EntanglementPlayground: React.FC<EntanglementPlaygroundProps> = ({
               brokenMode === 'scramble-b' ? 'bg-amber-600 text-white' : 'bg-[var(--sage-card-alt)] border border-[var(--sage-border)]'
             }`}
           >
-            <Sparkles size={14} /> Break It: Add H on B
+            <Sparkles size={14} /> Scramble Basis: H on B
           </button>
         </div>
       </div>
@@ -161,7 +168,7 @@ export const EntanglementPlayground: React.FC<EntanglementPlaygroundProps> = ({
         <div className="lg:col-span-7 circuit-glow-panel p-6 flex flex-col justify-between gap-6">
           <div className="flex items-center justify-between text-xs">
             <span className="font-bold uppercase tracking-wider text-amber-400">
-              {entangledNow ? 'Linked Bell State (|00⟩ + |11⟩)/√2' : brokenMode === 'bell' ? 'Collapsed / Ready for Next Trial' : 'Unentangled / Decorrelated'}
+              {brokenMode === 'scramble-b' ? 'Rotated Bell State — entangled; 00/11 correlations scrambled' : entangledNow ? 'Linked Bell State (|00⟩ + |11⟩)/√2' : brokenMode === 'bell' ? 'Collapsed / Ready for Next Trial' : 'Unentangled / Decorrelated'}
             </span>
             <button
               type="button"
@@ -197,7 +204,7 @@ export const EntanglementPlayground: React.FC<EntanglementPlaygroundProps> = ({
               <button
                 type="button"
                 onClick={() => measureQubit(0)}
-                disabled={measuredA !== null && measuredB === null}
+                disabled={measuredA !== null}
                 className="btn-amber px-4 py-2 text-xs disabled:opacity-45"
               >
                 Measure Qubit A
@@ -217,7 +224,7 @@ export const EntanglementPlayground: React.FC<EntanglementPlaygroundProps> = ({
               <button
                 type="button"
                 onClick={() => measureQubit(1)}
-                disabled={measuredB !== null && measuredA === null}
+                disabled={measuredB !== null}
                 className="btn-amber px-4 py-2 text-xs disabled:opacity-45"
               >
                 Measure Qubit B
@@ -242,8 +249,9 @@ export const EntanglementPlayground: React.FC<EntanglementPlaygroundProps> = ({
             ) : (
               <>
                 <strong className="text-amber-300">Bell correlation scrambled!</strong> Adding an extra{' '}
-                <code>H</code> gate to Qubit B rotates it onto a different measurement axis, breaking the
-                00/11 lock.
+                <code>H</code> gate to Qubit B rotates it onto a different measurement axis, rotating the
+                00/11 lock. Entanglement is preserved; only the computational-basis match
+                rate changes (~50%).
               </>
             )}
           </div>
@@ -310,7 +318,7 @@ export const EntanglementPlayground: React.FC<EntanglementPlaygroundProps> = ({
             </div>
           </div>
 
-          <div className="p-3.5 rounded-2xl tint-lavender text-[#1E2A26] text-xs leading-relaxed">
+          <div className="p-3.5 rounded-2xl tint-lavender text-[#1E2A26] dark:text-slate-100 text-xs leading-relaxed">
             <strong>Match Rate: {totalTrials > 0 ? `${samePct}%` : '—'}</strong> ({totalTrials} total
             measurements). In a true Bell pair, match rate stays at <strong>100%</strong>!
           </div>

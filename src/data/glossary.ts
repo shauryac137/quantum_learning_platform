@@ -91,9 +91,9 @@ export const GLOSSARY: GlossaryEntry[] = [
     analogy: 'A gentle breeze wobbling a spinning coin before you’re ready to read it.',
   },
   {
-    term: 'Depolarizing Noise',
-    category: 'Hardware',
-    short: 'A standard error model where each gate has a small chance of accidentally scrambling the qubit with a random X, Y, or Z error.',
+    term: 'Pauli Noise',
+        category: 'Hardware',
+        short: 'A standard error model where each gate has a small chance of accidentally scrambling the qubit with a random X, Y, or Z error.',
     analogy: 'Static fuzz occasionally nudging a gate slightly off-target.',
   },
   {

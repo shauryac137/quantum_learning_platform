@@ -1,5 +1,9 @@
 @import "tailwindcss";
 
+/* The app toggles data-theme on <html>; bind Tailwind's dark: variants to the
+   app theme so the light/dark palette is consistent (not the OS scheme). */
+@custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));
+
 :root {
   --sage-bg-1: #dfe8de;
   --sage-bg-2: #e9f0e7;

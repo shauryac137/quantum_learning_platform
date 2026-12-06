@@ -1,20 +1,23 @@
 import { describe, expect, it } from 'vitest';
 import {
-  c,
-  exportToQiskit,
-  getBlochCoordinates,
-  getGateMatrix,
-  getGroverIterations,
-  getProbabilities,
-  isStateEntangled,
-  simulateCircuit,
-  simulateNoisyShots,
-  simulateRepetitionCode,
-  stateFromBlochAngles,
-  stepThroughCircuit,
-  tensorProduct,
-  type CircuitOp,
-} from './simulator';
+  collapseSingleQubit,
+    c,
+    exportToQiskit,
+    explainCircuitForTutor,
+    getBlochCoordinates,
+    getGateMatrix,
+    getGroverIterations,
+    getOptimalGroverIterations,
+    getProbabilities,
+    isStateEntangled,
+    simulateCircuit,
+    simulateNoisyShots,
+    simulateRepetitionCode,
+    stateFromBlochAngles,
+    stepThroughCircuit,
+    tensorProduct,
+    type CircuitOp,
+  } from './simulator';
 
 describe('Cute Qubit Quantum Simulator', () => {
   it('computes tensor product I ⊗ X accurately', () => {
@@ -80,7 +83,7 @@ describe('Cute Qubit Quantum Simulator', () => {
     expect(coords.z).toBeCloseTo(0, 5);
   });
 
-  it('models depolarizing noise and 3-qubit repetition error correction', () => {
+  it('models Pauli noise and 3-qubit repetition error correction', () => {
     const ops: CircuitOp[] = [{ id: 'x', gate: 'X', target: 0, step: 0 }];
     const clean = simulateNoisyShots(1, ops, 0, 200);
     expect(clean.probabilities[1]).toBeCloseTo(1, 5);
@@ -89,8 +92,12 @@ describe('Cute Qubit Quantum Simulator', () => {
     expect(noisy.probabilities[0]).toBeGreaterThan(0.05);
 
     const qec = simulateRepetitionCode(0.08, 3000);
-    expect(qec.correctedErrorPct).toBeLessThan(qec.rawErrorPct);
-  });
+        expect(qec.correctedErrorPct).toBeLessThan(qec.rawErrorPct);
+
+        const zeroQec = simulateRepetitionCode(0, 500);
+        expect(zeroQec.rawErrorPct).toBe(0);
+        expect(zeroQec.correctedErrorPct).toBe(0);
+      });
 
   it('amplifies target probability in Grover iterations', () => {
     const grover = getGroverIterations(3, 5, 2);
@@ -106,5 +113,89 @@ describe('Cute Qubit Quantum Simulator', () => {
     expect(code).toContain('QuantumCircuit(2, 2)');
     expect(code).toContain('qc.h(0)');
     expect(code).toContain('qc.cx(0, 1)');
+      });
+
+      it('collapses mid-circuit measurements before later gates', () => {
+        const ops: CircuitOp[] = [
+          { id: 'h', gate: 'H', target: 0, step: 0 },
+          { id: 'm', gate: 'MEASURE', target: 0, step: 1 },
+          { id: 'z', gate: 'Z', target: 0, step: 2 },
+          { id: 'h2', gate: 'H', target: 0, step: 3 },
+        ];
+        const state = simulateCircuit(1, ops);
+        const probs = getProbabilities(state);
+        expect(probs[0]).toBeCloseTo(0.5, 5);
+        expect(probs[1]).toBeCloseTo(0.5, 5);
+
+        const steps = stepThroughCircuit(1, ops);
+        const measureSnap = steps.find((s) => s.opId === 'm')!;
+        expect(measureSnap.label).toContain('collapsed');
+        expect(steps[steps.length - 1].probabilities[1]).not.toBeCloseTo(1, 3);
+      });
+
+      it('validates simulator inputs and special-cases N=2', () => {
+        expect(() => getGroverIterations(3, 8)).toThrow(RangeError);
+        expect(() => getGroverIterations(3, -1)).toThrow(RangeError);
+        expect(() => getGroverIterations(3, 1.5)).toThrow(RangeError);
+        expect(getGroverIterations(1, 0)).toHaveLength(1);
+        expect(getGroverIterations(1, 0)[0].caption).toContain('N=2');
+
+        expect(() => simulateNoisyShots(1, [], 0, 0)).toThrow(RangeError);
+        expect(() => simulateRepetitionCode(0.1, 0)).toThrow(RangeError);
+
+        const bell = simulateCircuit(2, [
+          { id: 'h', gate: 'H', target: 0, step: 0 },
+          { id: 'cx', gate: 'CNOT', control: 0, target: 1, step: 1 },
+        ]);
+        expect(() => collapseSingleQubit(bell, 2, 2)).toThrow(RangeError);
+      });
+
+      it('exports a single final measurement for circuits with MEASURE', () => {
+        const code = exportToQiskit(1, [
+          { id: 'h', gate: 'H', target: 0, step: 0 },
+          { id: 'm', gate: 'MEASURE', target: 0, step: 1 },
+        ]);
+        expect(code).toContain('qc.measure_all()');
+        expect(code).not.toContain('qc.measure(0, 0)');
+        expect(code).toContain('data.meas.get_counts()');
+      });
+
+      it('uses the optimal Grover count and honest captions', () => {
+        const optimal = getGroverIterations(3, 5);
+        expect(optimal).toHaveLength(3);
+        expect(optimal[2].probabilities[5]).toBeGreaterThan(0.9);
+        expect(optimal[2].caption).toContain('boosting');
+
+        const over = getGroverIterations(3, 5, 3);
+        expect(over[3].caption).toContain('over-rotated');
+        expect(over[3].caption).not.toContain('boosting');
+        expect(getOptimalGroverIterations(3)).toBe(2);
+
+        const n2 = getGroverIterations(1, 0);
+        expect(n2).toHaveLength(1);
+        expect(n2[0].caption).toContain('N=2');
+      });
+
+      it('does not claim a split when the final state is deterministic', () => {
+    const ops: CircuitOp[] = [
+      { id: 'h1', gate: 'H', target: 0, step: 0 },
+      { id: 'z', gate: 'Z', target: 0, step: 1 },
+      { id: 'h2', gate: 'H', target: 0, step: 2 },
+    ];
+    const state = simulateCircuit(1, ops);
+    const answer = explainCircuitForTutor(1, ops, state, 'Why did my output split 50/50?');
+    expect(answer).toContain('deterministic');
+    expect(answer).not.toContain('splits probabilities');
   });
-});
+
+  it('does not treat ordinary z-containing words as phase queries', () => {
+        const stateH = simulateCircuit(1, [{ id: 'h', gate: 'H', target: 0, step: 0 }]);
+        const emptyAnswer = explainCircuitForTutor(1, [], stateH, 'Analyze my circuit');
+        expect(emptyAnswer).toContain('currently empty');
+        expect(emptyAnswer).not.toContain('Phase is like');
+
+        const phaseOps: CircuitOp[] = [{ id: 'h', gate: 'H', target: 0, step: 0 }];
+            const phaseAnswer = explainCircuitForTutor(1, phaseOps, stateH, 'What about the phase gate?');
+            expect(phaseAnswer).toContain('Phase is like');
+      });
+    });

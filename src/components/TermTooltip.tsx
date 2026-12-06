@@ -27,7 +27,7 @@ export const TermTooltip: React.FC<TermTooltipProps> = ({ term, children }) => {
         onBlur={() => setOpen(false)}
         onClick={() => setOpen((o) => !o)}
         className="underline decoration-dotted decoration-amber-500/80 underline-offset-4 font-semibold hover:text-amber-500 transition-colors cursor-help"
-        aria-label={`Explain ${entry.term}`}
+        aria-label={`${typeof children === 'string' ? children : term} — explain ${entry.term}`}
       >
         {children ?? term}
       </button>

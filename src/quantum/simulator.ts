@@ -1,7 +1,7 @@
 /**
  * Cute Qubit — Client-side State-Vector Quantum Simulator
  * Supports 1–4 qubits, complex amplitudes, single- and two-qubit gates (CNOT, CZ, SWAP),
- * step-by-step snapshots, projective measurement sampling, Monte Carlo depolarizing noise,
+ * step-by-step snapshots, projective measurement sampling, Monte Carlo Pauli noise,
  * 3-qubit repetition error-correction demo, Grover iteration math, and Qiskit code export.
  */
 
@@ -160,6 +160,9 @@ export function getGateMatrix(gate: SingleGateType, angle = Math.PI / 2): Matrix
 }
 
 export function createZeroState(numQubits: number): Complex[] {
+  if (!Number.isInteger(numQubits) || numQubits <= 0 || numQubits > 20) {
+    throw new RangeError('numQubits must be a positive integer no greater than 20');
+  }
   const size = 1 << numQubits;
   const state = Array.from({ length: size }, () => c(0));
   state[0] = c(1);
@@ -250,43 +253,84 @@ export function applySWAP(
 /**
  * Projectively measures a single qubit inside an n-qubit statevector and renormalizes.
  */
-export function collapseSingleQubit(
-  state: Complex[],
-  numQubits: number,
-  qubit: number,
-): { outcome: 0 | 1; nextState: Complex[] } {
+function probabilityOfQubitOne(state: Complex[], numQubits: number, qubit: number): number {
   const mask = 1 << (numQubits - 1 - qubit);
   let p1 = 0;
   for (let i = 0; i < state.length; i++) {
     if ((i & mask) !== 0) p1 += cAbsSq(state[i]);
   }
-  const outcome: 0 | 1 = Math.random() < p1 ? 1 : 0;
-  const norm = Math.sqrt(outcome === 1 ? Math.max(p1, 1e-12) : Math.max(1 - p1, 1e-12));
+  return p1;
+}
+
+/**
+ * Projectively measures a single qubit inside an n-qubit statevector and renormalizes.
+ * If `outcome` is omitted, samples from the Born rule; otherwise collapses to the given outcome.
+ */
+export function collapseSingleQubit(
+  state: Complex[],
+  numQubits: number,
+  qubit: number,
+  outcome?: 0 | 1,
+): { outcome: 0 | 1; nextState: Complex[] } {
+  if (!Number.isInteger(numQubits) || numQubits <= 0) {
+    throw new RangeError('numQubits must be a positive integer');
+  }
+  if (!Number.isInteger(qubit) || qubit < 0 || qubit >= numQubits) {
+    throw new RangeError(`qubit must be an integer in [0, ${numQubits - 1}]`);
+  }
+  if (outcome !== undefined && outcome !== 0 && outcome !== 1) {
+    throw new RangeError('outcome must be 0 or 1');
+  }
+  const mask = 1 << (numQubits - 1 - qubit);
+  const p1 = probabilityOfQubitOne(state, numQubits, qubit);
+  const chosen = outcome ?? (Math.random() < p1 ? 1 : 0);
+  const norm = Math.sqrt(chosen === 1 ? Math.max(p1, 1e-12) : Math.max(1 - p1, 1e-12));
   const nextState = state.map((amp, i) => {
     const bit = (i & mask) !== 0 ? 1 : 0;
-    return bit === outcome ? c(amp.re / norm, amp.im / norm) : c(0);
+    return bit === chosen ? c(amp.re / norm, amp.im / norm) : c(0);
   });
-  return { outcome, nextState };
+  return { outcome: chosen, nextState };
+}
+
+/** Collapses to the most likely outcome (deterministic ideal-stateview behavior). */
+export function collapseSingleQubitMostLikely(
+  state: Complex[],
+  numQubits: number,
+  qubit: number,
+): { outcome: 0 | 1; nextState: Complex[] } {
+  return collapseSingleQubit(
+    state,
+    numQubits,
+    qubit,
+    probabilityOfQubitOne(state, numQubits, qubit) > 0.5 ? 1 : 0,
+  );
 }
 
 export function applyOperation(state: Complex[], numQubits: number, op: CircuitOp): Complex[] {
-  if (op.target < 0 || op.target >= numQubits) return state;
-  if (op.gate === 'MEASURE') return state; // Ideal statevector evolution treats final measure as readout
+  if (!Number.isInteger(numQubits) || numQubits <= 0) {
+    throw new RangeError('numQubits must be a positive integer');
+  }
+  if (op.target < 0 || op.target >= numQubits) {
+    throw new RangeError(`target qubit ${op.target} is out of range for ${numQubits} qubits`);
+  }
+  if (op.gate === 'MEASURE') {
+    return collapseSingleQubitMostLikely(state, numQubits, op.target).nextState;
+  }
   if (op.gate === 'CNOT') {
     if (op.control === undefined || op.control === op.target || op.control < 0 || op.control >= numQubits) {
-      return state;
+      throw new RangeError(`CNOT requires a distinct control qubit in [0, ${numQubits - 1}]`);
     }
     return applyCNOT(state, numQubits, op.control, op.target);
   }
   if (op.gate === 'CZ') {
     if (op.control === undefined || op.control === op.target || op.control < 0 || op.control >= numQubits) {
-      return state;
+      throw new RangeError(`CZ requires a distinct control qubit in [0, ${numQubits - 1}]`);
     }
     return applyCZ(state, numQubits, op.control, op.target);
   }
   if (op.gate === 'SWAP') {
     if (op.control === undefined || op.control === op.target || op.control < 0 || op.control >= numQubits) {
-      return state;
+      throw new RangeError(`SWAP requires two distinct qubits in [0, ${numQubits - 1}]`);
     }
     return applySWAP(state, numQubits, op.control, op.target);
   }
@@ -321,9 +365,11 @@ export function stepThroughCircuit(numQubits: number, ops: CircuitOp[]): StepSna
   for (const op of sorted) {
     state = applyOperation(state, numQubits, op);
     const label =
-      op.control !== undefined
-        ? `${op.gate}(q${op.control}, q${op.target})`
-        : `${op.gate} on q${op.target}`;
+      op.gate === 'MEASURE'
+        ? `MEASURE q${op.target} → collapsed (most likely branch)`
+        : op.control !== undefined
+          ? `${op.gate}(q${op.control}, q${op.target})`
+          : `${op.gate} on q${op.target}`;
     snapshots.push({
       step: op.step,
       label,
@@ -360,9 +406,9 @@ export function sampleShots(state: Complex[], numQubits: number, shots: number):
 }
 
 /**
- * Monte Carlo depolarizing noise simulator:
+ * Monte Carlo Pauli noise (random X/Y/Z),
  * After each non-measure gate, injects a random Pauli (X, Y, Z) error with probability `errorRate`
- * (single-qubit depolarizing channel), plus mid-circuit MEASURE collapse if present.
+ * (single-qubit Pauli channel with random X/Y/Z errors), plus mid-circuit MEASURE collapse if present.
  */
 export function simulateNoisyShots(
   numQubits: number,
@@ -370,6 +416,15 @@ export function simulateNoisyShots(
   errorRate: number,
   shots = 600,
 ): { counts: Record<string, number>; probabilities: number[] } {
+  if (!Number.isInteger(numQubits) || numQubits <= 0 || numQubits > 20) {
+    throw new RangeError('numQubits must be a positive integer no greater than 20');
+  }
+  if (!Number.isFinite(errorRate) || errorRate < 0 || errorRate > 1) {
+    throw new RangeError('errorRate must be a finite number between 0 and 1');
+  }
+  if (!Number.isInteger(shots) || shots <= 0) {
+    throw new RangeError('shots must be a positive integer');
+  }
   const sorted = [...ops].sort((a, b) => a.step - b.step || a.target - b.target);
   const counts: Record<string, number> = {};
   const size = 1 << numQubits;
@@ -420,6 +475,12 @@ export function simulateRepetitionCode(
   physicalErrorRate: number,
   trials = 1000,
 ): { rawErrorPct: number; correctedErrorPct: number } {
+  if (!Number.isFinite(physicalErrorRate) || physicalErrorRate < 0 || physicalErrorRate > 1) {
+    throw new RangeError('physicalErrorRate must be a finite number between 0 and 1');
+  }
+  if (!Number.isInteger(trials) || trials <= 0) {
+    throw new RangeError('trials must be a positive integer');
+  }
   let rawFailures = 0;
   let correctedFailures = 0;
 
@@ -493,23 +554,57 @@ export function isStateEntangled(state: Complex[], numQubits: number): boolean {
 /**
  * Exact Grover's Search iteration states for N = 2^numQubits items.
  */
+export function getOptimalGroverIterations(numQubits: number): number {
+  if (!Number.isInteger(numQubits) || numQubits <= 0 || numQubits > 20) {
+    throw new RangeError('numQubits must be a positive integer no greater than 20');
+  }
+  const size = 1 << numQubits;
+  if (size <= 2) return 0;
+  const theta = Math.asin(1 / Math.sqrt(size));
+  return Math.max(0, Math.round(Math.PI / (4 * theta) - 0.5));
+}
+
+/**
+ * Exact Grover's Search iteration states for N = 2^numQubits items.
+ * The default iteration count is the optimal integer for N (2 for 8 items, 1 for 4, etc.).
+ */
 export function getGroverIterations(
   numQubits: number,
   markedIndex: number,
-  iterations = 3,
+  iterations: number = getOptimalGroverIterations(numQubits),
 ): { iteration: number; amplitudes: number[]; probabilities: number[]; caption: string }[] {
+  if (!Number.isInteger(numQubits) || numQubits <= 0 || numQubits > 20) {
+    throw new RangeError('numQubits must be a positive integer no greater than 20');
+  }
   const size = 1 << numQubits;
-  let state = Array.from({ length: size }, () => c(1 / Math.sqrt(size)));
-  const results = [
-    {
-      iteration: 0,
-      amplitudes: state.map((a) => a.re),
-      probabilities: getProbabilities(state),
-      caption: `Step 0: Uniform superposition! Every item starts with equal amplitude (1/√${size}).`,
-    },
-  ];
+  if (!Number.isInteger(markedIndex) || markedIndex < 0 || markedIndex >= size) {
+    throw new RangeError(`markedIndex must be an integer in [0, ${size - 1}]`);
+  }
+  if (!Number.isInteger(iterations) || iterations < 0) {
+    throw new RangeError('iterations must be a non-negative integer');
+  }
 
+  const initialState = Array.from({ length: size }, () => c(1 / Math.sqrt(size)));
+  const initial = {
+    iteration: 0,
+    amplitudes: initialState.map((a) => a.re),
+    probabilities: getProbabilities(initialState),
+    caption: `Step 0: Uniform superposition! Every item starts with equal amplitude (1/√${size}).`,
+  };
+
+  if (size <= 2) {
+    return [
+      {
+        ...initial,
+        caption: `Step 0: Uniform superposition! Every item starts with equal amplitude (1/√${size}). Note: Grover's amplification is degenerate for N=2, so the target stays at 50% and cannot be boosted further.`,
+      },
+    ];
+  }
+
+  const results = [initial];
+  let state = initialState;
   for (let iter = 1; iter <= iterations; iter++) {
+    const prevProb = iter === 1 ? 1 / size : results[iter - 1].probabilities[markedIndex];
     // 1. Oracle: flip sign of marked state
     state = state.map((amp, idx) => (idx === markedIndex ? c(-amp.re, -amp.im) : amp));
     // 2. Diffusion (inversion about the mean)
@@ -517,12 +612,19 @@ export function getGroverIterations(
     const meanIm = state.reduce((sum, a) => sum + a.im, 0) / size;
     state = state.map((amp) => c(2 * meanRe - amp.re, 2 * meanIm - amp.im));
 
-    const targetProb = Math.round(cAbsSq(state[markedIndex]) * 100);
+    const currentProb = cAbsSq(state[markedIndex]);
+    const targetProb = Math.round(currentProb * 100);
+    const direction =
+      currentProb > prevProb + 0.01
+        ? 'boosting'
+        : currentProb < prevProb - 0.01
+          ? 'over-rotated; the target chance dropped to'
+          : 'holding at';
     results.push({
       iteration: iter,
       amplitudes: state.map((a) => a.re),
       probabilities: getProbabilities(state),
-      caption: `Iteration ${iter}: The Oracle tagged |${formatBasis(markedIndex, numQubits)}⟩ with a minus sign, and Diffusion flipped everything around the average—boosting the target chance to ${targetProb}%!`,
+      caption: `Iteration ${iter}: The Oracle tagged |${formatBasis(markedIndex, numQubits)}⟩ with a minus sign, and Diffusion flipped everything around the average—${direction} ${targetProb}%!`,
     });
   }
   return results;
@@ -535,9 +637,8 @@ export function exportToQiskit(numQubits: number, ops: CircuitOp[]): string {
     'from qiskit.primitives import StatevectorSampler',
     '',
     `qc = QuantumCircuit(${numQubits}, ${numQubits})`,
+    '# The app collapses MEASURE in its stateview; export a single final measurement of the circuit.',
   ];
-
-  let hasExplicitMeasure = false;
   for (const op of sorted) {
     const angle = (op.angle ?? Math.PI / 2).toFixed(3);
     switch (op.gate) {
@@ -564,15 +665,12 @@ export function exportToQiskit(numQubits: number, ops: CircuitOp[]): string {
         if (op.control !== undefined) lines.push(`qc.swap(${op.control}, ${op.target})`);
         break;
       case 'MEASURE':
-        hasExplicitMeasure = true;
-        lines.push(`qc.measure(${op.target}, ${op.target})`);
+        // The app collapses MEASURE in its stateview; the export uses one final measurement_all.
         break;
     }
   }
 
-  if (!hasExplicitMeasure) {
-    lines.push('qc.measure_all()');
-  }
+  lines.push('qc.measure_all()');
   lines.push('', 'sampler = StatevectorSampler()', 'result = sampler.run([qc], shots=1000).result()', 'print(result[0].data.meas.get_counts())');
   return lines.join('\n');
 }
@@ -591,11 +689,20 @@ export function explainCircuitForTutor(
   const entangled = isStateEntangled(state, numQubits);
   const gateNames = ops.map((o) => o.gate);
 
+  if (ops.length === 0) {
+    return `Your circuit is currently empty, so all ${numQubits} qubit${numQubits > 1 ? 's sit' : ' sits'} peacefully at |${'0'.repeat(numQubits)}⟩ (100% certain). Try dragging an H gate onto q0 to wake Qubi up into superposition!`;
+  }
+
   if (qLower.includes('50/50') || qLower.includes('split') || qLower.includes('superposition')) {
-    if (gateNames.includes('H') || gateNames.includes('RX') || gateNames.includes('RY')) {
-      return `Your output splits probabilities because a rotation or Hadamard (H) gate put at least one qubit into superposition—like spinning a coin on its edge! Right now, measuring picks randomly among: ${activeStates.map((s) => `|${s.label}⟩ (${Math.round(s.p * 100)}%)`).join(', ')}.`;
+    const maxProb = activeStates.reduce((max, state) => Math.max(max, state.p), 0);
+    const isSplit = activeStates.length > 1 && maxProb < 0.995;
+    if (isSplit) {
+      if (gateNames.includes('H') || gateNames.includes('RX') || gateNames.includes('RY')) {
+        return `Your output splits probabilities because a rotation or Hadamard (H) gate put at least one qubit into superposition—like spinning a coin on its edge! Right now, measuring picks randomly among: ${activeStates.map((s) => `|${s.label}⟩ (${Math.round(s.p * 100)}%)`).join(', ')}.`;
+      }
+      return `Your circuit produces a split distribution across: ${activeStates.map((s) => `|${s.label}⟩ (${Math.round(s.p * 100)}%)`).join(', ')}.`;
     }
-    return `Right now your circuit doesn't have an H (Hadamard) or tilt gate, so your qubits aren't splitting 50/50 yet. Try dropping an H gate onto q0!`;
+    return `Your current circuit is deterministic: |${activeStates[0]?.label ?? '0'}⟩ 100% of the time, so there is no 50/50 split to explain. Later gates (or a changed gate order) can undo the superposition—check the full circuit.`;
   }
 
   if (qLower.includes('entangl') || qLower.includes('link') || qLower.includes('bell')) {
@@ -605,12 +712,8 @@ export function explainCircuitForTutor(
     return `Not yet! To entangle two qubits, you need BOTH: (1) put one qubit into superposition (e.g., H on q0) AND (2) link them with a two-qubit gate like CNOT or CZ.`;
   }
 
-  if (qLower.includes('phase') || qLower.includes('z') || qLower.includes('color')) {
+  if (qLower.includes('phase') || qLower.includes('rz') || qLower.includes('z gate') || qLower.includes('color')) {
     return `Phase is like the hidden angle of a spinning wave! Gates like Z, S, T, or RZ don't change the bar heights directly, which is why the probabilities stay the same—but the color wheel turns! When you follow up with another H gate, that hidden phase controls whether waves cancel out or boost each other (interference).`;
-  }
-
-  if (ops.length === 0) {
-    return `Your circuit is currently empty, so all ${numQubits} qubit${numQubits > 1 ? 's sit' : ' sits'} peacefully at |${'0'.repeat(numQubits)}⟩ (100% certain). Try dragging an H gate onto q0 to wake Qubi up into superposition!`;
   }
 
   if (entangled) {

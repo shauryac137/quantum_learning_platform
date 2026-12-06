@@ -55,7 +55,9 @@ export const ChallengesView: React.FC<ChallengesViewProps> = ({
   };
 
   const quiz = QUIZ_QUESTIONS[quizIdx];
-  const quizCorrect = selectedOption === quiz.correctIndex;
+    const quizCorrect = selectedOption === quiz.correctIndex;
+    const puzzleClaimed = (puzzleStars[puzzle.id] ?? 0) > 0;
+    const quizCompleted = completedQuizzes.includes(quiz.id);
 
   return (
     <div className="space-y-5">
@@ -126,13 +128,13 @@ export const ChallengesView: React.FC<ChallengesViewProps> = ({
           <div className="sage-card p-5 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
             <div className="space-y-1.5">
               <div className="flex flex-wrap items-center gap-2 text-xs font-bold">
-                <span className="px-2.5 py-0.5 rounded-full tint-butter text-[#1E2A26]">
+                <span className="px-2.5 py-0.5 rounded-full tint-butter text-[#1E2A26] dark:text-slate-100">
                   Par: {puzzle.parGates} gates
                 </span>
-                <span className="px-2.5 py-0.5 rounded-full tint-lavender text-[#1E2A26]">
+                <span className="px-2.5 py-0.5 rounded-full tint-lavender text-[#1E2A26] dark:text-slate-100">
                   Used: {puzzleOps.length} gates
                 </span>
-                <span className="px-2.5 py-0.5 rounded-full tint-peach text-[#1E2A26]">
+                <span className="px-2.5 py-0.5 rounded-full tint-peach text-[#1E2A26] dark:text-slate-100">
                   +{puzzle.xp} XP
                 </span>
               </div>
@@ -186,13 +188,19 @@ export const ChallengesView: React.FC<ChallengesViewProps> = ({
                     <Star key={s} size={20} fill={s <= earnedStars ? 'currentColor' : 'none'} />
                   ))}
                 </div>
-                <button
-                  type="button"
-                  onClick={handleCheckAndSavePuzzle}
-                  className="btn-sage px-4 py-2 text-xs"
-                >
-                  Claim {earnedStars}★ &amp; +{puzzle.xp} XP
-                </button>
+                {puzzleClaimed ? (
+                                  <span className="text-xs font-bold text-emerald-800 dark:text-emerald-300">
+                                    Claimed — best {puzzleStars[puzzle.id] ?? 0}★
+                                  </span>
+                                ) : (
+                                  <button
+                                    type="button"
+                                    onClick={handleCheckAndSavePuzzle}
+                                    className="btn-sage px-4 py-2 text-xs"
+                                  >
+                                    Claim {earnedStars}★ &amp; +{puzzle.xp} XP
+                                  </button>
+                                )}
               </div>
             )}
           </div>
@@ -221,7 +229,7 @@ export const ChallengesView: React.FC<ChallengesViewProps> = ({
               <span>
                 Question {quizIdx + 1} of {QUIZ_QUESTIONS.length}
               </span>
-              <span>+{quiz.xp} XP</span>
+              <span>{quizCompleted ? 'Completed ✓' : `+${quiz.xp} XP`}</span>
             </div>
 
             <h3 className="text-lg font-extrabold">{quiz.question}</h3>
@@ -231,20 +239,24 @@ export const ChallengesView: React.FC<ChallengesViewProps> = ({
                 const isPicked = selectedOption === idx;
                 const isRight = idx === quiz.correctIndex;
                 let style = 'bg-[var(--sage-card-alt)] border-[var(--sage-border)] hover:border-[#1F5A4A]';
-                if (selectedOption !== null) {
-                  if (isRight) style = 'bg-emerald-500/15 border-emerald-500 text-emerald-900 dark:text-emerald-200';
-                  else if (isPicked) style = 'bg-rose-500/15 border-rose-500 text-rose-900 dark:text-rose-200';
-                }
+                                if (quizCompleted) {
+                                  if (isRight) style = 'bg-emerald-500/15 border-emerald-500 text-emerald-900 dark:text-emerald-200';
+                                } else if (selectedOption !== null) {
+                                  if (isRight) style = 'bg-emerald-500/15 border-emerald-500 text-emerald-900 dark:text-emerald-200';
+                                  else if (isPicked) style = 'bg-rose-500/15 border-rose-500 text-rose-900 dark:text-rose-200';
+                                }
                 return (
                   <button
                     key={opt}
                     type="button"
                     onClick={() => {
-                      setSelectedOption(idx);
-                      if (idx === quiz.correctIndex) {
-                        onQuizPassed(quiz.id, quiz.xp);
-                      }
-                    }}
+                                          if (quizCompleted) return;
+                                          setSelectedOption(idx);
+                                          if (idx === quiz.correctIndex) {
+                                            onQuizPassed(quiz.id, quiz.xp);
+                                          }
+                                        }}
+                                        disabled={quizCompleted}
                     className={`w-full text-left p-3.5 rounded-2xl border text-sm font-semibold transition ${style}`}
                   >
                     {opt}
@@ -253,12 +265,16 @@ export const ChallengesView: React.FC<ChallengesViewProps> = ({
               })}
             </div>
 
-            {selectedOption !== null && (
-              <div className="p-4 rounded-2xl bg-[var(--sage-card-alt)] border border-[var(--sage-border)] text-xs leading-relaxed">
-                <strong>{quizCorrect ? 'Spot on! 🎉 ' : 'Almost! 💡 '}</strong>
-                {quiz.explanation}
-              </div>
-            )}
+            {quizCompleted ? (
+                          <div className="p-4 rounded-2xl bg-emerald-500/15 border border-emerald-500 text-xs leading-relaxed">
+                            <strong>Completed ✓</strong> Correct answer: {quiz.options[quiz.correctIndex]}. {quiz.explanation}
+                          </div>
+                        ) : selectedOption !== null ? (
+                          <div className="p-4 rounded-2xl bg-[var(--sage-card-alt)] border border-[var(--sage-border)] text-xs leading-relaxed">
+                            <strong>{quizCorrect ? 'Spot on! 🎉 ' : 'Almost! 💡 '}</strong>
+                            {quiz.explanation}
+                          </div>
+                        ) : null}
 
             <div className="flex justify-between pt-2">
               <button

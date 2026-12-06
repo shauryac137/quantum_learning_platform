@@ -189,10 +189,27 @@ export const BlochSphere: React.FC<BlochSphereProps> = ({
     window.addEventListener('resize', handleResize);
 
     return () => {
-      cancelAnimationFrame(animId);
-      window.removeEventListener('resize', handleResize);
-      renderer.dispose();
-    };
+          cancelAnimationFrame(animId);
+          window.removeEventListener('resize', handleResize);
+          scene.traverse((object) => {
+            if (!(object instanceof THREE.Mesh) && !(object instanceof THREE.Line) && !(object instanceof THREE.Points)) {
+              return;
+            }
+            object.geometry?.dispose();
+            const materials = Array.isArray(object.material) ? object.material : [object.material];
+            materials.forEach((material) => {
+              if (!material) return;
+              Object.values(material).forEach((value) => {
+                if (value && (value as THREE.Texture).isTexture) {
+                  (value as THREE.Texture).dispose();
+                }
+              });
+              material.dispose();
+            });
+          });
+          renderer.dispose();
+          renderer.forceContextLoss();
+        };
   }, [mini]);
 
   const applyGate = (gate: SingleGateType) => {
@@ -218,7 +235,7 @@ export const BlochSphere: React.FC<BlochSphereProps> = ({
             3D Mini Bloch
           </div>
         ) : (
-          <div ref={mountRef} className="w-full h-full" aria-label="Interactive mini Bloch sphere" />
+          <div ref={mountRef} className="w-full h-full" role="img" aria-label="Interactive mini Bloch sphere" />
         )}
         <span className="absolute top-1 left-1/2 -translate-x-1/2 text-[11px] font-mono-code text-amber-300/90">
           |0⟩
@@ -239,7 +256,7 @@ export const BlochSphere: React.FC<BlochSphereProps> = ({
             <span className="text-xs font-bold uppercase tracking-wider text-amber-400">
               3D Circuit Glow View
             </span>
-            <h3 className="text-lg font-extrabold text-white">Interactive Bloch Sphere</h3>
+            <h2 className="text-lg font-extrabold text-white">Interactive Bloch Sphere</h2>
           </div>
           <div className="flex items-center gap-2">
             <div className="flex rounded-full bg-[#0E1420] border border-amber-500/25 p-0.5 text-xs">
@@ -266,7 +283,7 @@ export const BlochSphere: React.FC<BlochSphereProps> = ({
               type="button"
               onClick={() => setQubitState(createZeroState(1))}
               className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-xs font-bold bg-[#0E1420] border border-amber-500/25 text-amber-200 hover:border-amber-400"
-              aria-label="Reset qubit to |0⟩"
+              aria-label="Reset |0⟩ — reset the qubit"
             >
               <RotateCcw size={13} /> Reset |0⟩
             </button>
@@ -282,7 +299,8 @@ export const BlochSphere: React.FC<BlochSphereProps> = ({
             <div
               ref={mountRef}
               className="w-full h-[330px] cursor-grab active:cursor-grabbing touch-none"
-              aria-label="3D Bloch sphere canvas. Drag to change the qubit state or orbit view."
+                            role="img"
+                            aria-label="3D Bloch sphere visualization. Drag to change the qubit state or orbit view; use the sliders and gates for keyboard control."
               onPointerDown={(e) => {
                 (e.currentTarget as HTMLDivElement).setPointerCapture(e.pointerId);
                 dragRef.current = {
@@ -346,16 +364,16 @@ export const BlochSphere: React.FC<BlochSphereProps> = ({
         <div className="sage-card p-5 flex items-center gap-4">
           <QubiMascot mood={qubiMood} size={86} className="shrink-0 qubi-float" />
           <div>
-            <span className="inline-block px-2.5 py-0.5 rounded-full text-[11px] font-bold tint-butter text-[#1E2A26] mb-1">
+            <span className="inline-block px-2.5 py-0.5 rounded-full text-[11px] font-bold tint-butter text-[#1E2A26] dark:text-slate-100 mb-1">
               Qubi’s Reaction
             </span>
-            <h4 className="font-bold text-base">
+            <h3 className="font-bold text-base">
               {qubiMood === 'sleepy'
                 ? 'Sleepy at |0⟩'
                 : qubiMood === 'awake'
                   ? 'Wide awake at |1⟩!'
                   : 'Giggly in Superposition!'}
-            </h4>
+                              </h3>
             <p className="text-xs opacity-80 leading-relaxed mt-1">
               {qubiMood === 'sleepy'
                 ? 'Qubi is resting at the North Pole (100% chance of measuring 0).'
@@ -368,7 +386,7 @@ export const BlochSphere: React.FC<BlochSphereProps> = ({
 
         {/* Gate Buttons */}
         <div className="sage-card p-5">
-          <h4 className="font-bold text-base mb-1">Press a Quantum Gate</h4>
+          <h3 className="font-bold text-base mb-1">Press a Quantum Gate</h3>
           <p className="text-xs opacity-75 mb-3">
             Watch the glowing amber arrow smoothly rotate on the sphere.
           </p>

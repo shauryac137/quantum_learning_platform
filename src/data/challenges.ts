@@ -62,7 +62,7 @@ export const QUIZ_QUESTIONS: QuizQuestion[] = [
       'H on q0, then H on q0',
     ],
     correctIndex: 1,
-    explanation: 'First H puts q0 in superposition, then CNOT links q1 to q0 so they become (|00⟩ + |11⟩)/√2.',
+    explanation: 'First H puts q0 in superposition, then CNOT(q0 → q1) entangles q0 and q1, giving (|00⟩ + |11⟩)/√2.',
     xp: 40,
   },
   {
@@ -110,8 +110,8 @@ export const PUZZLE_CHALLENGES: PuzzleChallenge[] = [
       return {
         passed,
         message: passed
-          ? 'Brilliant interference! H → Z → H steered Qubi straight to |1⟩.'
-          : `Currently |1⟩ is ${Math.round(p[1] * 100)}%. Try H, then Z, then H.`,
+                  ? 'Brilliant interference! H → Z → H steered Qubi straight to |1⟩.'
+                  : `Currently |1⟩ is ${Math.round(p[1] * 100)}%. Goal: 100% |1⟩. Re-check the gate order and phase flips.`,
       };
     },
   },
@@ -132,8 +132,8 @@ export const PUZZLE_CHALLENGES: PuzzleChallenge[] = [
       return {
         passed,
         message: passed
-          ? 'Qubi and friend are holding hands! Bell pair created.'
-          : 'Not a Bell pair yet. Put one qubit in superposition and link them with CNOT.',
+                  ? 'Qubi and friend are holding hands! Bell pair created.'
+                  : 'Not a Bell pair yet. Goal: only 00 and 11 outcomes with equal probability. Re-check the entangling gates.',
       };
     },
   },
@@ -197,8 +197,8 @@ export const PUZZLE_CHALLENGES: PuzzleChallenge[] = [
       return {
         passed,
         message: passed
-          ? '3-Qubit GHZ state unlocked! All three qubits collapse together.'
-          : 'Try H on q0 followed by two CNOTs connecting q1 and q2.',
+                  ? '3-Qubit GHZ state unlocked! All three qubits collapse together.'
+                  : 'GHZ state not reached yet. Goal: equal 50% |000⟩ and |111⟩. Re-check the entangling gates.',
       };
     },
   },

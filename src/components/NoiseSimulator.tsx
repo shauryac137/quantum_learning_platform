@@ -10,6 +10,11 @@ import {
 } from '../quantum/simulator';
 import { TermTooltip } from './TermTooltip';
 
+const BELL_OPS: CircuitOp[] = [
+  { id: 'nb1', gate: 'H', target: 0, step: 0 },
+  { id: 'nb2', gate: 'CNOT', control: 0, target: 1, step: 1 },
+];
+
 interface NoiseSimulatorProps {
   labNumQubits: number;
   labOps: CircuitOp[];
@@ -23,16 +28,12 @@ export const NoiseSimulator: React.FC<NoiseSimulatorProps> = ({
 }) => {
   const [errorRatePct, setErrorRatePct] = useState(12);
   const [sourceMode, setSourceMode] = useState<'bell' | 'lab'>('bell');
-  const [seed, setSeed] = useState(0);
+  // Each click re-rolls the Monte Carlo sample; it is not a reproducibility seed.
+  const [sampleKey, setSampleKey] = useState(0);
 
   const activeNumQubits = sourceMode === 'lab' && labOps.length > 0 ? labNumQubits : 2;
   const activeOps: CircuitOp[] =
-    sourceMode === 'lab' && labOps.length > 0
-      ? labOps
-      : [
-          { id: 'nb1', gate: 'H', target: 0, step: 0 },
-          { id: 'nb2', gate: 'CNOT', control: 0, target: 1, step: 1 },
-        ];
+    sourceMode === 'lab' && labOps.length > 0 ? labOps : BELL_OPS;
 
   const errorRate = errorRatePct / 100;
 
@@ -42,14 +43,12 @@ export const NoiseSimulator: React.FC<NoiseSimulatorProps> = ({
   );
 
   const noisyResult = useMemo(() => {
-    void seed;
     return simulateNoisyShots(activeNumQubits, activeOps, errorRate, 700);
-  }, [activeNumQubits, activeOps, errorRate, seed]);
+  }, [activeNumQubits, activeOps, errorRate, sampleKey]);
 
   const qecDemo = useMemo(() => {
-    void seed;
-    return simulateRepetitionCode(Math.max(0.01, errorRate), 1500);
-  }, [errorRate, seed]);
+    return simulateRepetitionCode(errorRate, 1500);
+  }, [errorRate, sampleKey]);
 
   return (
     <div className="space-y-5">
@@ -60,7 +59,7 @@ export const NoiseSimulator: React.FC<NoiseSimulatorProps> = ({
             <h2 className="text-xl font-black">Noise, Decoherence &amp; Error Correction</h2>
             <p className="text-xs opacity-80">
               Real quantum chips are sensitive to heat and stray signals. Slide the{' '}
-              <TermTooltip term="Depolarizing Noise">depolarizing noise</TermTooltip> rate to watch ideal
+              <TermTooltip term="Pauli Noise">Pauli noise</TermTooltip> rate to watch ideal
               results blur—and see how error correction fights back.
             </p>
           </div>
@@ -92,7 +91,7 @@ export const NoiseSimulator: React.FC<NoiseSimulatorProps> = ({
           <div className="flex-1 min-w-[240px]">
             <div className="flex justify-between text-xs font-bold mb-1">
               <span>Gate Error / <TermTooltip term="Decoherence">Decoherence</TermTooltip> Rate</span>
-              <span className="font-mono-code text-amber-600 dark:text-amber-300">{errorRatePct}% per gate</span>
+              <span className="font-mono-code text-amber-800 dark:text-amber-300">{errorRatePct}% per gate</span>
             </div>
             <input
               type="range"
@@ -105,13 +104,13 @@ export const NoiseSimulator: React.FC<NoiseSimulatorProps> = ({
                 onNoiseUsed?.();
               }}
               className="w-full accent-[#FFA726]"
-              aria-label="Depolarizing gate error rate percentage"
+              aria-label="Pauli gate error rate percentage"
             />
           </div>
           <button
             type="button"
             onClick={() => {
-              setSeed((s) => s + 1);
+              setSampleKey((s) => s + 1);
               onNoiseUsed?.();
             }}
             className="btn-sage inline-flex items-center gap-1.5 px-4 py-2 text-xs"
@@ -148,7 +147,7 @@ export const NoiseSimulator: React.FC<NoiseSimulatorProps> = ({
 
         <div className="circuit-glow-panel p-5">
           <span className="text-[11px] font-bold uppercase tracking-wider text-amber-400">
-            Real-World Simulation ({errorRatePct}% Depolarizing Noise)
+            Real-World Simulation ({errorRatePct}% Pauli Noise)
           </span>
           <h3 className="text-lg font-extrabold text-white mb-3">Noisy Histogram</h3>
           <div className="space-y-2 max-h-[300px] overflow-y-auto">
@@ -173,7 +172,7 @@ export const NoiseSimulator: React.FC<NoiseSimulatorProps> = ({
       {/* 3-Qubit Repetition Code Demo */}
       <div className="sage-card p-6 grid md:grid-cols-12 gap-5 items-center">
         <div className="md:col-span-7 space-y-2">
-          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full tint-sky text-[#1E2A26] text-xs font-bold">
+          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full tint-sky text-[#1E2A26] dark:text-slate-100 text-xs font-bold">
             <ShieldCheck size={14} /> <TermTooltip term="Error Correction">3-Qubit Repetition Code</TermTooltip>
           </div>
           <h3 className="text-lg font-extrabold">How Quantum Error Correction Helps</h3>
@@ -187,13 +186,13 @@ export const NoiseSimulator: React.FC<NoiseSimulatorProps> = ({
         <div className="md:col-span-5 grid grid-cols-2 gap-3 text-center">
           <div className="p-4 rounded-2xl bg-rose-500/10 border border-rose-500/25">
             <div className="text-[11px] font-bold opacity-75">1 Raw Qubit Failure</div>
-            <div className="text-2xl font-black text-rose-600 dark:text-rose-300 mt-1">
+            <div className="text-2xl font-black text-rose-700 dark:text-rose-300 mt-1">
               {qecDemo.rawErrorPct.toFixed(1)}%
             </div>
           </div>
           <div className="p-4 rounded-2xl bg-emerald-500/12 border border-emerald-500/30">
             <div className="text-[11px] font-bold opacity-75">3-Qubit Majority Vote</div>
-            <div className="text-2xl font-black text-emerald-700 dark:text-emerald-300 mt-1">
+            <div className="text-2xl font-black text-emerald-800 dark:text-emerald-300 mt-1">
               {qecDemo.correctedErrorPct.toFixed(1)}%
             </div>
           </div>
