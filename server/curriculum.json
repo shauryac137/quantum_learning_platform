@@ -1,0 +1,463 @@
+{
+  "courses": [
+    {
+      "id": "foundations",
+      "slug": "quantum-foundations",
+      "title": "Quantum Foundations",
+      "description": "Start with the physical ideas behind qubits: measurement, superposition, phase, and why a quantum bit can behave like a smooth wave until you look at it.",
+      "level": "beginner",
+      "topic": "Qubits & core ideas",
+      "icon": "🪙",
+      "tint": "butter",
+      "xpReward": 120,
+      "modules": [
+        {
+          "id": "foundations-1",
+          "title": "The qubit and its two faces",
+          "description": "Learn what a qubit is, how to picture it, and what happens when you measure it.",
+          "lessons": [
+            {
+              "id": "foundations-1-1",
+              "title": "A qubit is a two-state quantum system",
+              "summary": "Qubits generalize the classical bit, but they are not tiny classical bits.",
+              "body": "A classical bit is always 0 or 1. A qubit is described by a state vector with two amplitudes, one for |0⟩ and one for |1⟩. The amplitudes can be complex numbers, and their squared magnitudes give the probabilities of the two measurement outcomes. This is why a qubit can be in a superposition before measurement, while a classical bit cannot.",
+              "exercise": "Explain in one sentence why |0⟩ and |1⟩ are the two basis states of a qubit.",
+              "labId": "bloch",
+              "xp": 20,
+              "orderIndex": 0
+            },
+            {
+              "id": "foundations-1-2",
+              "title": "Measurement gives one definite answer",
+              "summary": "Measurement is the bridge from quantum amplitudes to the classical outcomes we can read.",
+              "body": "Before measurement, the qubit can have a superposition of |0⟩ and |1⟩. When you measure it, you get exactly one of those outcomes, with probabilities given by the squared amplitudes. The other outcome is not revealed; the state is updated to the outcome you observed. Repeated preparation and measurement reveal the probability distribution, not a hidden pre-written answer.",
+              "exercise": "If a qubit has amplitudes (1/√2, i/√2), what are the two measurement probabilities?",
+              "labId": "bloch",
+              "xp": 20,
+              "orderIndex": 1
+            }
+          ]
+        },
+        {
+          "id": "foundations-2",
+          "title": "Superposition, phase, and interference",
+          "description": "See how amplitudes add and cancel, and why phase matters even when the probabilities look the same.",
+          "lessons": [
+            {
+              "id": "foundations-2-1",
+              "title": "Superposition is a coherent combination",
+              "summary": "A superposition is a coherent combination of basis states, not a classical unknown.",
+              "body": "A state such as (|0⟩ + |1⟩)/√2 is not a qubit that secretly knows the answer and is hiding it. The two amplitudes can interfere with each other. A relative sign between them changes future interference, even if a single measurement still gives 50/50. This is the difference between a quantum superposition and classical uncertainty.",
+              "exercise": "Why does a Z gate change the state (|0⟩ + |1⟩)/√2 but not a single-measurement probability?",
+              "labId": "circuit",
+              "xp": 25,
+              "orderIndex": 0
+            },
+            {
+              "id": "foundations-2-2",
+              "title": "Interference turns probabilities up and down",
+              "summary": "Amplitudes can cancel or reinforce, so quantum algorithms can bias measurement toward useful answers.",
+              "body": "When two paths lead to the same outcome, their amplitudes add before squaring. If they have opposite signs, they cancel; if they have the same sign, they reinforce. Interference is the resource that makes quantum algorithms more than random sampling. A good algorithm arranges amplitudes so wrong answers cancel and the right answer is amplified.",
+              "exercise": "Design a simple gate sequence that turns |0⟩ into |1⟩ using only H and Z, and explain where the cancellation happens.",
+              "labId": "circuit",
+              "xp": 30,
+              "orderIndex": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "gates-circuits",
+      "slug": "gates-and-circuits",
+      "title": "Gates & Quantum Circuits",
+      "description": "Turn qubits into a programmable machine: single-qubit rotations, two-qubit entanglement gates, measurement, and the circuit model.",
+      "level": "beginner",
+      "topic": "Gates & circuits",
+      "icon": "🧩",
+      "tint": "sky",
+      "xpReward": 140,
+      "modules": [
+        {
+          "id": "gates-1",
+          "title": "Single-qubit gates",
+          "description": "Rotate and flip one qubit at a time.",
+          "lessons": [
+            {
+              "id": "gates-1-1",
+              "title": "Pauli flips and phase gates",
+              "summary": "X, Y, and Z change a qubit in different ways; only some changes are visible in a single measurement.",
+              "body": "The Pauli gates are the simplest quantum operations. X flips |0⟩ and |1⟩. Z leaves the basis states in place but flips the sign of |1⟩, which changes interference. Y combines a bit flip with a phase change. S and T add fractional phase turns. Learning these gates is like learning the alphabet of quantum circuits.",
+              "exercise": "Apply Z to |+⟩ and then H. What final state do you get?",
+              "labId": "circuit",
+              "xp": 25,
+              "orderIndex": 0
+            },
+            {
+              "id": "gates-1-2",
+              "title": "Rotation gates and continuous angles",
+              "summary": "RX, RY, and RZ rotate the Bloch vector by a chosen angle.",
+              "body": "Rotation gates move a qubit along the Bloch sphere by a continuous angle. RX rotates around the X axis, RY around Y, and RZ around Z. A rotation by 2π returns the state to itself up to a global phase, while a rotation by π is an X-like flip up to phase. Angles are measured in radians in the simulator; the UI can use degrees and convert.",
+              "exercise": "What is the difference between a π rotation and a 2π rotation for a single qubit?",
+              "labId": "bloch",
+              "xp": 25,
+              "orderIndex": 1
+            }
+          ]
+        },
+        {
+          "id": "gates-2",
+          "title": "Two-qubit gates and circuit construction",
+          "description": "Create correlations and build reusable circuits.",
+          "lessons": [
+            {
+              "id": "gates-2-1",
+              "title": "CNOT, CZ, and SWAP",
+              "summary": "Two-qubit gates link qubits and move information between them.",
+              "body": "CNOT flips the target only when the control is |1⟩, creating entanglement when the control is in superposition. CZ applies a phase flip when both qubits are |1⟩. SWAP exchanges the states of two qubits. These gates are the building blocks for entanglement, error correction, and many algorithms.",
+              "exercise": "Starting from |00⟩, what state does H on q0 followed by CNOT(q0→q1) produce?",
+              "labId": "circuit",
+              "xp": 30,
+              "orderIndex": 0
+            },
+            {
+              "id": "gates-2-2",
+              "title": "Measurement, readout, and circuit order",
+              "summary": "Circuits are time-ordered; measurement stops the quantum evolution for that qubit.",
+              "body": "A circuit applies gates in time order from left to right in the usual diagram, or step 0 upward in the app. Measurement is not just a gate: it produces a classical outcome and updates the state. Mid-circuit measurement can be useful in error correction and measurement-based computing, but it changes what later gates act on. Readout in real hardware also has errors and finite fidelity.",
+              "exercise": "If you measure q0 before a CNOT that uses q0 as control, can the CNOT still create entanglement with q1? Explain.",
+              "labId": "circuit",
+              "xp": 30,
+              "orderIndex": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "algorithms",
+      "slug": "quantum-algorithms",
+      "title": "Quantum Algorithms",
+      "description": "See how interference, entanglement, and clever measurement solve specific problems faster or more elegantly than classical routines.",
+      "level": "intermediate",
+      "topic": "Algorithms & complexity",
+      "icon": "🧭",
+      "tint": "peach",
+      "xpReward": 200,
+      "modules": [
+        {
+          "id": "algorithms-1",
+          "title": "Search and phase estimation",
+          "description": "Start with the algorithmic ideas behind Grover and Deutsch-Jozsa.",
+          "lessons": [
+            {
+              "id": "algorithms-1-1",
+              "title": "Deutsch-Jozsa: one query, two worlds",
+              "summary": "A toy problem shows how quantum parallelism and interference can expose a global property.",
+              "body": "Deutsch-Jozsa asks whether a function is constant or balanced. Classically, worst-case reasoning can require multiple queries; the quantum algorithm uses superposition to evaluate the function on many inputs at once and interference to extract a global answer. The power comes from the structure of the problem, not from trying every input simultaneously in a classical sense.",
+              "exercise": "Why does the algorithm need an oracle that can be queried in superposition?",
+              "labId": "algorithms",
+              "xp": 35,
+              "orderIndex": 0
+            },
+            {
+              "id": "algorithms-1-2",
+              "title": "Grover: quadratic speedup by amplification",
+              "summary": "Grover rotates a two-dimensional state toward the marked item.",
+              "body": "Grover's search finds a marked item among N candidates with about √N iterations. Each iteration applies an oracle that marks the answer and an inversion about the average that amplifies its amplitude. The state rotates in a two-dimensional subspace; too many iterations overshoot, so the optimal count depends on N. This is a genuine speedup for unstructured search, but it does not solve NP-complete problems efficiently.",
+              "exercise": "Why is the optimal number of Grover iterations not simply N?",
+              "labId": "algorithms",
+              "xp": 40,
+              "orderIndex": 1
+            },
+            {
+              "id": "algorithms-1-3",
+              "title": "Oracles, amplitude, and measurement",
+              "summary": "Quantum algorithms are built from reversible operations and a final measurement.",
+              "body": "An oracle is a black-box unitary that encodes the problem. Quantum algorithms use reversible gates, phase kickback, and interference to manipulate amplitudes before a final measurement. Measurement is destructive for the computational basis states you care about, so algorithms are designed so the answer has high probability at the end. Understanding the oracle is often the hardest part.",
+              "exercise": "Why can a quantum algorithm not simply read all the oracle answers from a superposition?",
+              "labId": "algorithms",
+              "xp": 30,
+              "orderIndex": 2
+            }
+          ]
+        },
+        {
+          "id": "algorithms-2",
+          "title": "Fourier, factoring, and quantum speedups",
+          "description": "Move from search to period finding and the algorithms that built on it.",
+          "lessons": [
+            {
+              "id": "algorithms-2-1",
+              "title": "The quantum Fourier transform",
+              "summary": "The QFT maps period information into measurable phase structure.",
+              "body": "The quantum Fourier transform is a change of basis that converts phase or period information into a frequency-like pattern. It is a key ingredient in Shor's algorithm and in quantum phase estimation. The QFT can be implemented with O(n²) gates for n qubits, which is exponential faster in its asymptotic scaling than the classical Fourier transform on a full bitstring list, though the constant factors and state preparation matter.",
+              "exercise": "What kind of problem makes the QFT useful: a local property or a global period?",
+              "labId": "algorithms",
+              "xp": 40,
+              "orderIndex": 0
+            },
+            {
+              "id": "algorithms-2-2",
+              "title": "Shor: factoring and period finding",
+              "summary": "Shor reduces factoring to period finding, then uses the QFT to extract the period.",
+              "body": "Shor's algorithm factors integers in polynomial time on a fault-tolerant quantum computer. The high-level path is to reduce factoring to finding the period of a modular exponential function, use quantum phase estimation/QFT to find that period, and then classically compute the factors. The algorithm is not a magic speeding-up for every math problem; it exploits number-theoretic structure.",
+              "exercise": "Why is Shor's algorithm considered a threat to RSA?",
+              "labId": "algorithms",
+              "xp": 45,
+              "orderIndex": 1
+            },
+            {
+              "id": "algorithms-2-3",
+              "title": "What quantum algorithms can and cannot do",
+              "summary": "Quantum speedups are problem-specific; not every problem gets faster.",
+              "body": "Quantum computers are not universally faster. They offer speedups for problems with structure that can be exploited with interference, such as factoring, discrete log, simulation, and some optimization/search tasks. Many problems have no known exponential speedup, and some may be slower due to overhead. A good algorithm designer asks where the quantum resource helps and what the classical baseline is.",
+              "exercise": "Give one example of a problem where a quantum computer is not known to give an exponential speedup.",
+              "labId": null,
+              "xp": 30,
+              "orderIndex": 2
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "entanglement-communication",
+      "slug": "entanglement-and-communication",
+      "title": "Entanglement & Communication",
+      "description": "Explore nonclassical correlations, quantum teleportation, secure key distribution, and the no-cloning principle.",
+      "level": "intermediate",
+      "topic": "Entanglement & communication",
+      "icon": "🤝",
+      "tint": "lavender",
+      "xpReward": 180,
+      "modules": [
+        {
+          "id": "ent-1",
+          "title": "Bell pairs and correlations",
+          "description": "Understand what entanglement is and what it is not.",
+          "lessons": [
+            {
+              "id": "ent-1-1",
+              "title": "Bell states and nonclassical correlations",
+              "summary": "Bell states are maximally entangled two-qubit states with correlated measurement outcomes.",
+              "body": "A Bell state such as (|00⟩ + |11⟩)/√2 cannot be written as a product of separate qubit states. Measuring one qubit in the computational basis instantly determines the correlated outcome of the other, but the individual outcomes are random. Entanglement is a resource for teleportation, cryptography, and computing; it is not a signaling channel.",
+              "exercise": "Why can entanglement not be used to send a message faster than light?",
+              "labId": "entanglement",
+              "xp": 30,
+              "orderIndex": 0
+            },
+            {
+              "id": "ent-1-2",
+              "title": "Entanglement vs classical correlation",
+              "summary": "Bell inequalities separate quantum correlations from any local hidden-variable model.",
+              "body": "Classical systems can also be correlated, but entangled states violate Bell inequalities. Experiments test whether local hidden variables can explain the correlations; the observed violations support quantum mechanics. Understanding this distinction helps avoid treating entanglement as merely shared randomness.",
+              "exercise": "What does a Bell test rule out?",
+              "labId": "entanglement",
+              "xp": 30,
+              "orderIndex": 1
+            }
+          ]
+        },
+        {
+          "id": "ent-2",
+          "title": "Teleportation, cryptography, and cloning",
+          "description": "Use entanglement as a resource and learn its fundamental limits.",
+          "lessons": [
+            {
+              "id": "ent-2-1",
+              "title": "Quantum teleportation",
+              "summary": "Teleport a quantum state using entanglement and two classical bits.",
+              "body": "Quantum teleportation transfers an unknown quantum state from one qubit to another using a shared Bell pair and two classical bits. It does not copy the state and does not exceed the speed of light; the classical bits are required. Teleportation is a primitive for quantum networks and error-corrected quantum communication.",
+              "exercise": "Why are two classical bits necessary in teleportation?",
+              "labId": "entanglement",
+              "xp": 35,
+              "orderIndex": 0
+            },
+            {
+              "id": "ent-2-2",
+              "title": "QKD and the security of keys",
+              "summary": "Quantum key distribution uses quantum states to detect eavesdropping.",
+              "body": "Quantum key distribution lets two parties establish a shared key and detect interference from an eavesdropper because measuring certain quantum states disturbs them. Security arguments rely on physics and authentication; QKD is not a replacement for all classical cryptography. Practical systems face detector, source, and side-channel challenges.",
+              "exercise": "Why does measuring a qubit in the wrong basis usually reveal an eavesdropper?",
+              "labId": "entanglement",
+              "xp": 35,
+              "orderIndex": 1
+            },
+            {
+              "id": "ent-2-3",
+              "title": "No-cloning and the limits of copying",
+              "summary": "An unknown quantum state cannot be copied exactly.",
+              "body": "The no-cloning theorem says there is no unitary that can copy an arbitrary unknown quantum state. This protects quantum cryptography and limits certain attacks, but it also means quantum data cannot be simply backed up like classical bits. Error correction must use entanglement and redundancy rather than copying the unknown state.",
+              "exercise": "Why is no-cloning a problem for classical-style backups of qubits?",
+              "labId": null,
+              "xp": 30,
+              "orderIndex": 2
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "error-hardware",
+      "slug": "error-correction-and-hardware",
+      "title": "Error Correction & Hardware",
+      "description": "Study decoherence, Pauli noise, quantum error correction, fault tolerance, and the physical platforms that realize qubits.",
+      "level": "advanced",
+      "topic": "Error correction & hardware",
+      "icon": "🛡️",
+      "tint": "sky",
+      "xpReward": 240,
+      "modules": [
+        {
+          "id": "err-1",
+          "title": "Noise and decoherence",
+          "description": "Why real qubits lose quantum information.",
+          "lessons": [
+            {
+              "id": "err-1-1",
+              "title": "Decoherence and the environment",
+              "summary": "Interactions with the environment leak phase and bit information.",
+              "body": "A qubit in a real device couples to electromagnetic fields, vibrations, and other qubits. These interactions cause relaxation (T1) and dephasing (T2), turning pure quantum states into mixed states. The density matrix describes the ensemble; off-diagonal terms encode coherence and shrink over time. Error correction must protect both the computational information and the phase.",
+              "exercise": "What is the difference between bit-flip noise and phase-flip noise?",
+              "labId": "noise",
+              "xp": 30,
+              "orderIndex": 0
+            },
+            {
+              "id": "err-1-2",
+              "title": "Pauli noise and the fault model",
+              "summary": "Pauli errors are a useful local model for many hardware imperfections.",
+              "body": "A common simplified noise model applies Pauli X, Y, or Z errors with some probability after each gate or idle period. The simulator's depolarizing/Pauli channel samples these errors. Real devices have correlated, biased, and non-Pauli errors, and crosstalk matters. A good fault model captures the dominant failure modes without hiding the ones that matter for the algorithm.",
+              "exercise": "Why is a Pauli error model useful even though it is an idealization?",
+              "labId": "noise",
+              "xp": 30,
+              "orderIndex": 1
+            }
+          ]
+        },
+        {
+          "id": "err-2",
+          "title": "Quantum error correction",
+          "description": "Protect logical qubits with entanglement and redundancy.",
+          "lessons": [
+            {
+              "id": "err-2-1",
+              "title": "Repetition codes and majority vote",
+              "summary": "The simplest code protects against bit flips by measuring parity.",
+              "body": "A repetition code encodes one logical bit into three physical qubits, such as |000⟩ and |111⟩. Measuring pairwise parities reveals a bit flip without revealing the logical value, and majority voting corrects it. The code does not protect against phase flips by itself; a phase-flip code or a more general code is needed. This is the classic introduction to encoding, syndrome measurement, and recovery.",
+              "exercise": "Why does measuring the parity of two qubits not reveal whether the logical state is |0⟩ or |1⟩?",
+              "labId": "noise",
+              "xp": 35,
+              "orderIndex": 0
+            },
+            {
+              "id": "err-2-2",
+              "title": "Stabilizers, surface codes, and fault tolerance",
+              "summary": "Modern codes use stabilizers and lattice layouts to correct many errors.",
+              "body": "Stabilizer codes describe codes by the operators that leave the logical subspace invariant. Surface codes arrange qubits on a lattice and use local stabilizer measurements to detect errors; they are a leading hardware-compatible approach. Fault tolerance requires that the correction procedure itself not spread errors, leading to thresholds and concatenated or topologically protected architectures. The threshold depends on the code, noise model, and decoder.",
+              "exercise": "Why are local stabilizer measurements useful in a hardware implementation?",
+              "labId": "noise",
+              "xp": 40,
+              "orderIndex": 1
+            }
+          ]
+        },
+        {
+          "id": "err-3",
+          "title": "Hardware modalities",
+          "description": "How real qubits are built and controlled.",
+          "lessons": [
+            {
+              "id": "err-3-1",
+              "title": "Superconducting, trapped-ion, photonic, and neutral-atom qubits",
+              "summary": "Different platforms trade speed, connectivity, fidelity, and scale.",
+              "body": "Superconducting circuits operate at millikelvin temperatures and can be fast and densely wired, but they require shielding and have coherence challenges. Trapped ions have long coherence and high-fidelity operations but can be slower and harder to scale. Photonic platforms are attractive for communication and room-temperature interfaces, while neutral atoms offer large arrays and reconfigurable interactions. There is no single winner; the best platform depends on the application.",
+              "exercise": "Name one advantage and one challenge of superconducting qubits.",
+              "labId": null,
+              "xp": 30,
+              "orderIndex": 0
+            },
+            {
+              "id": "err-3-2",
+              "title": "Calibration, control, and cryogenics",
+              "summary": "Building a quantum computer is an experimental control problem.",
+              "body": "Qubits are tuned with microwave, laser, or optical pulses; calibration keeps gates and measurements working as device parameters drift. Cryostats, shielding, wiring, and feedthroughs impose severe engineering constraints. Error rates, connectivity, readout fidelity, and cross-talk determine the overhead needed for useful algorithms. This is why quantum advantage demonstrations are as much experimental achievements as algorithmic ones.",
+              "exercise": "Why does calibration matter even if the underlying physics is correct?",
+              "labId": null,
+              "xp": 30,
+              "orderIndex": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "chemistry-materials",
+      "slug": "quantum-chemistry-and-materials",
+      "title": "Quantum Chemistry & Materials",
+      "description": "Use quantum circuits to model molecular Hamiltonians, explore variational algorithms, and connect quantum information to materials science.",
+      "level": "advanced",
+      "topic": "Chemistry & materials",
+      "icon": "🧪",
+      "tint": "butter",
+      "xpReward": 220,
+      "modules": [
+        {
+          "id": "chem-1",
+          "title": "Quantum chemistry",
+          "description": "Encode molecular problems in quantum circuits.",
+          "lessons": [
+            {
+              "id": "chem-1-1",
+              "title": "Molecular Hamiltonians and fermion-to-qubit mapping",
+              "summary": "Chemistry is a many-body physics problem; mapping brings it to qubits.",
+              "body": "The electronic structure of molecules is described by a Hamiltonian with interacting electrons. Classical exact methods scale poorly with system size, so quantum computers can in principle simulate these Hamiltonians more efficiently. Jordan-Wigner and Bravyi-Kitaev mappings convert fermionic creation/annihilation operators into qubit operators, at the cost of nontrivial ancilla and connectivity requirements.",
+              "exercise": "Why is simulating a large molecule classically hard?",
+              "labId": "circuit",
+              "xp": 35,
+              "orderIndex": 0
+            },
+            {
+              "id": "chem-1-2",
+              "title": "Variational quantum eigensolver and noise",
+              "summary": "Hybrid quantum-classical loops are a near-term approach for chemistry.",
+              "body": "The variational quantum eigensolver (VQE) uses a parameterized quantum circuit and a classical optimizer to minimize the expected energy of a molecular Hamiltonian. It is attractive for noisy intermediate-scale devices because it does not require full fault tolerance, but noise, barren plateaus, and ansatz design are serious challenges. Error mitigation and better hardware are active research areas.",
+              "exercise": "What is exchanged between the quantum and classical parts of a VQE loop?",
+              "labId": "algorithms",
+              "xp": 40,
+              "orderIndex": 1
+            }
+          ]
+        },
+        {
+          "id": "chem-2",
+          "title": "Materials and beyond",
+          "description": "Connect quantum simulation to materials and broader quantum information.",
+          "lessons": [
+            {
+              "id": "chem-2-1",
+              "title": "Quantum simulation of materials",
+              "summary": "Quantum systems can be used to study other quantum systems.",
+              "body": "Quantum simulation can model magnetic materials, high-Tc superconductors, and strongly correlated states that are difficult for classical methods. Analog and digital simulation approaches differ in control and flexibility. The goal is not just to calculate energies but to understand phases, transport, and dynamics that are hard to access classically.",
+              "exercise": "What is an analogue quantum simulator?",
+              "labId": null,
+              "xp": 35,
+              "orderIndex": 0
+            },
+            {
+              "id": "chem-2-2",
+              "title": "Quantum machine learning: promise and caveats",
+              "summary": "Quantum learning is a broad, still-unsettled field.",
+              "body": "Quantum machine learning explores quantum feature maps, variational classifiers, and quantum-enhanced optimization. Claims of advantage depend on data loading, model expressivity, trainability, and the classical baseline. Some results are theoretical or task-specific; hype often outruns the evidence. A critical comparison with classical baselines is essential.",
+              "exercise": "Why is data loading a practical concern for quantum machine learning?",
+              "labId": null,
+              "xp": 30,
+              "orderIndex": 1
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
