@@ -42,7 +42,7 @@ Legend: ✅ shipped and verified; ⚠️ partial with a known limit; ⬜ not sta
 - [x] Progress/streaks: server streak logic, IST date, login/visit/completion updates, client merge.
 - [x] i18n: dictionary, interpolation, user language persistence, Hindi fields for skill tree/badges, key new surfaces.
 - [x] Security: bcrypt, hashed session tokens, httpOnly cookies, admin role checks, last-admin guard, inactive-session rejection, input sanitization/dedupe.
-- [x] Tests: 28 Vitest/Supertest/unit tests.
+- [x] Tests: 31 Vitest/Supertest/unit tests.
 - [x] Build/typecheck: `tsc -b && vite build` passes.
 - [x] Browser E2E: signup/login, enroll, complete lesson, Hindi UI, progress, admin users/courses.
 - [x] Docs: README, architecture, decisions, progress, curriculum research, activity log.
@@ -51,6 +51,7 @@ Legend: ✅ shipped and verified; ⚠️ partial with a known limit; ⬜ not sta
 ## Known gaps / next steps
 
 - ⚠️ Add optional Hindi fields to the admin lesson data model/admin form so admin-authored content can be bilingual too.
+- ⚠️ Translate the remaining hardcoded component/tool strings (Circuit Lab, Bloch Sphere, Challenges, Algorithms, Glossary, etc.) and resolve English-only search/tutor intent matching; see `docs/i18n-audit.md`.
 - ⚠️ Run a committed Playwright E2E suite instead of a scripted browser smoke.
 - ⚠️ Add email verification/password reset (not implemented).
 - ⚠️ Add per-course prerequisites, quizzes, and auto-graded circuit exercises.
@@ -67,4 +68,4 @@ npm run typecheck
 npm run build
 ```
 
-Latest recorded result: 28 tests passed; build passed; browser E2E completed signup → enroll → lesson complete → Hindi progress/admin checks.
+Latest recorded result: 31 tests passed; build passed; browser E2E completed signup → enroll → lesson complete → Hindi progress/admin checks.

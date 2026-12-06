@@ -123,9 +123,18 @@ The user asked for four things:
 - Linked the expansion map from `docs/quantum-curriculum.md` and the README.
 - No app or test changes in this phase; the verification snapshot remains **28 passed**, typecheck clean, and production build passed.
 
+## Phase 11 — i18n audit and foundation fixes
+
+- Ran a full component/data i18n audit (no edits). It confirms the default catalog is now content-translated, but the legacy interactive tools still carry hardcoded English strings; the dictionary has grown from 25 to 318 keys, and per-user language persistence is already implemented.
+- Added `src/data/i18n.test.ts`: en/hi key parity, no empty Hindi values, and both-language coverage. This caught and fixed one English-only key (`confirmDeleteCourse`) and one Hindi-only key (`confirmResetCourse`).
+- Added explicit mobile `shortLabel` values for the multi-word nav items (Bloch, Circuit, Noise, Glossary) and switched the mobile tab bar to them, fixing the old `split(' ')[0]` truncation.
+- Added `document.title`/meta-description updates on language change and a `storage` listener for cross-tab language sync.
+- Added `docs/i18n-audit.md` with the recommended architecture (i18next vs the current typed dictionary), prioritized component inventory, content-vs-symbolic guidance, pitfalls, and the suggested first-pass order.
+- Verified: typecheck clean; **31 tests passed** (28 + 3 i18n dictionary tests); production build passed. The remaining large gap is the component-level tool chrome and the English-only search/tutor intent matching, documented in `docs/i18n-audit.md`.
+
 ## Verification snapshot
 
-- `npm test` → 28 passed.
+- `npm test` → 31 passed.
 - `npm run typecheck` → clean.
 - `npm run build` → passed (Vite build successful).
 - Browser E2E → signup/login, enroll, lesson complete, Hindi UI, progress, admin users/courses.

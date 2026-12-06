@@ -38,6 +38,7 @@ This file is the running engineering log for the requested updates. Entries are 
 - [13:25 IST] Final build/test run and commit; remaining gaps are admin-authored content translation, committed Playwright E2E, email verification/reset, prerequisites/quizzes, Postgres/multi-instance deployment, and a Qiskit code-lab mode.
 - [13:30 IST] Added default Hindi lesson content (course/module metadata plus full summaries, bodies, and exercises for all 29 lessons) in `src/data/contentHi.ts`, wired it into `CoursesView`, and added a coverage test. `tsc --noEmit` clean; **28 tests passed**.
 - [13:35 IST] Research fan-out completed: a 51-lesson, 6-course, 18-module expansion map with prerequisites, XP/duration, lab mappings, misconceptions, assessment ideas, and sources. Documented in `docs/quantum-curriculum-full.md`; the shipped app remains 29 lessons, so no app/test changes.
+- [13:45 IST] i18n audit completed: the dictionary is now 318 keys with per-user language and the 29-lesson Hindi content pass. Added key-parity/empty-value tests, mobile short labels, document title/meta updates, cross-tab language sync, and `docs/i18n-audit.md`. **31 tests passed**; the remaining large gap is hardcoded tool chrome and English-only search/tutor intent.
 
 **Final status**
 - Feature expansion complete for the requested scope: accounts, streaks, six courses/29 lessons, admin console, Hindi app chrome, and fully Hindi default lesson content.

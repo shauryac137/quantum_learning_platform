@@ -175,7 +175,7 @@ npm run typecheck
 npm run build
 ```
 
-The current suite covers progress sanitization, challenge data, the quantum simulator, Hindi content coverage, and the API: signup validation/login/admin protection, catalog levels, enrollment/lesson completion/enforcement, admin CRUD/site text, progress sanitization, and deactivated-session rejection. The latest recorded run is **28 tests passed**.
+The current suite covers progress sanitization, challenge data, the quantum simulator, Hindi content coverage, the i18n dictionary, and the API: signup validation/login/admin protection, catalog levels, enrollment/lesson completion/enforcement, admin CRUD/site text, progress sanitization, and deactivated-session rejection. The latest recorded run is **31 tests passed**.
 
 A browser smoke covered signup → Courses → enroll → lesson complete → Hindi Progress/Settings → admin Users/Courses. That smoke is not a committed Playwright suite; see `docs/PROGRESS.md` for the remaining E2E work.
 
@@ -200,6 +200,7 @@ A browser smoke covered signup → Courses → enroll → lesson complete → Hi
 - [Progress checklist](docs/PROGRESS.md) — acceptance criteria, engineering checklist, known gaps.
 - [Quantum curriculum research](docs/quantum-curriculum.md) — beginner/intermediate/advanced map, learning paths, sources.
 - [Fuller 51-lesson expansion map](docs/quantum-curriculum-full.md) — research artifact with the full target path; not the shipped 29-lesson catalog.
+- [i18n audit and translation roadmap](docs/i18n-audit.md) — hardcoded-string inventory, architecture recommendation, pitfalls, and next pass.
 - [Activity log](docs/ACTIVITY_LOG.md) — what was done and verified, phase by phase.
 
 ## Known limits
