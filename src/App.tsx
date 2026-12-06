@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from 'react';
-import { AnimatePresence, motion, MotionConfig } from 'framer-motion';
+import { Component, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { motion, MotionConfig } from 'framer-motion';
 import {
   Award,
   BookOpen,
@@ -9,17 +9,24 @@ import {
   Link2,
   MessageSquare,
   Moon,
-  Search,
-  Settings,
-  ShieldAlert,
-  Sparkles,
-  Sun,
-  Trophy,
-} from 'lucide-react';
+    Search,
+    Settings,
+    ShieldAlert,
+    ShieldCheck,
+    Sparkles,
+    Sun,
+    Trophy,
+    GraduationCap,
+    LogIn,
+    LogOut,
+  } from 'lucide-react';
 import { AlgorithmsView } from './components/AlgorithmsView';
+import { AdminView } from './components/AdminView';
+import { AuthView } from './components/AuthView';
 import { BlochSphere } from './components/BlochSphere';
 import { ChallengesView } from './components/ChallengesView';
 import { CircuitCanvas } from './components/CircuitCanvas';
+import { CoursesView } from './components/CoursesView';
 import { EntanglementPlayground } from './components/EntanglementPlayground';
 import { GlossaryTutorView } from './components/GlossaryTutorView';
 import { HomeDashboard, type PageId } from './components/HomeDashboard';
@@ -32,6 +39,7 @@ import { QubiMascot } from './components/QubiMascot';
 import { ScrollLessons } from './components/ScrollLessons';
 import { SettingsView } from './components/SettingsView';
 import { t, type Language } from './data/i18n';
+import { api, type CourseSummary, type Enrollment, type LessonCompleteResponse, type MeResponse, type User } from './lib/api';
 import {
   getDefaultProgress,
   getLevelInfo,
@@ -74,119 +82,429 @@ const LAB_PRESETS: Record<string, { label: string; qubits: number; ops: CircuitO
   },
 };
 
+const PAGE_IDS = [
+  'home',
+  'courses',
+  'auth',
+  'admin',
+  'learn',
+  'bloch',
+  'circuit',
+  'entanglement',
+  'algorithms',
+  'challenges',
+  'noise',
+  'progress',
+  'glossary',
+  'settings',
+] as const satisfies readonly PageId[];
+
+const THEME_KEY = 'cute_qubit_theme';
+const LANG_KEY = 'cute_qubit_lang';
+const LAB_KEY = 'cute_qubit_lab_v1';
+const GATE_TYPES = new Set<CircuitOp['gate']>([
+  'H', 'X', 'Y', 'Z', 'S', 'T', 'RX', 'RY', 'RZ', 'CNOT', 'CZ', 'SWAP', 'MEASURE',
+]);
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function isValidCircuitOp(op: unknown, numQubits: number): op is CircuitOp {
+  if (!isRecord(op)) return false;
+  const target = op.target;
+  const control = op.control;
+  if (
+    typeof op.gate !== 'string' ||
+    !GATE_TYPES.has(op.gate as CircuitOp['gate']) ||
+    typeof op.id !== 'string' ||
+    typeof op.step !== 'number' ||
+        !Number.isInteger(op.step) ||
+        op.step < 0 ||
+        typeof target !== 'number' ||
+    !Number.isInteger(target) ||
+    target < 0 ||
+    target >= numQubits
+  ) {
+      return false;
+    }
+    if (
+      (op.gate === 'RX' || op.gate === 'RY' || op.gate === 'RZ') &&
+      op.angle !== undefined &&
+      (typeof op.angle !== 'number' || !Number.isFinite(op.angle))
+    ) {
+      return false;
+    }
+    if (op.gate === 'CNOT' || op.gate === 'CZ' || op.gate === 'SWAP') {
+    return (
+      typeof control === 'number' &&
+      Number.isInteger(control) &&
+      control >= 0 &&
+      control < numQubits &&
+      control !== target
+    );
+  }
+  return true;
+}
+
+function readHashRoute(): { inLanding: boolean; page: PageId } {
+  const raw = window.location.hash.replace(/^#\/?/, '').replace(/\/+$/, '');
+  const page = raw.split('?')[0] as PageId;
+  if (!raw || raw === '/' || !PAGE_IDS.includes(page)) {
+    return { inLanding: true, page: 'home' };
+  }
+  return { inLanding: false, page };
+}
+
+function loadLabState(): {
+  labQubits: number;
+  labOps: CircuitOp[];
+  stepMode: boolean;
+  stepIdx: number;
+} {
+  const fallback = {
+    labQubits: 2,
+    labOps: LAB_PRESETS.bell.ops,
+    stepMode: false,
+    stepIdx: 0,
+  };
+  try {
+    const raw = window.localStorage.getItem(LAB_KEY);
+    if (!raw) return fallback;
+    const parsed: unknown = JSON.parse(raw);
+    if (!isRecord(parsed)) return fallback;
+    const requestedQubits = Number(parsed.labQubits);
+    const labQubits =
+      Number.isInteger(requestedQubits) && requestedQubits >= 1 && requestedQubits <= 4
+        ? requestedQubits
+        : 2;
+    const labOps = Array.isArray(parsed.labOps)
+      ? parsed.labOps.filter((op): op is CircuitOp => isValidCircuitOp(op, labQubits))
+      : fallback.labOps;
+    return {
+      labQubits,
+      labOps,
+      stepMode: parsed.stepMode === true,
+      stepIdx:
+        typeof parsed.stepIdx === 'number' && Number.isInteger(parsed.stepIdx)
+          ? Math.max(0, parsed.stepIdx)
+          : 0,
+    };
+  } catch {
+    return fallback;
+  }
+}
+
+class ErrorBoundary extends Component<{ children: ReactNode }, { hasError: boolean }> {
+  state: { hasError: boolean } = { hasError: false };
+
+  static getDerivedStateFromError() {
+    return { hasError: true };
+  }
+
+  render() {
+    if (this.state.hasError) {
+      return (
+        <div className="min-h-screen bg-[#07090D] text-amber-100 flex flex-col items-center justify-center gap-4 p-6 text-center">
+          <h1 className="text-2xl font-black">Something went wrong</h1>
+          <p className="text-sm text-slate-300 max-w-md">
+            Your saved progress is intact. Reload the app, or reset progress from Settings if the
+            problem persists.
+          </p>
+          <button
+            type="button"
+            onClick={() => window.location.reload()}
+            className="rounded-full bg-amber-400 px-4 py-2 text-xs font-black text-[#07090D]"
+          >
+            Reload app
+          </button>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
+
+function mergeServerProgress(
+  progress: UserProgress,
+  stats: { currentStreak: number; longestStreak: number; lastActiveDate: string | null },
+): UserProgress {
+  const defaults = getDefaultProgress();
+  return {
+    ...defaults,
+    ...progress,
+    xp: Number.isFinite(Number(progress.xp)) ? Math.max(0, Math.floor(Number(progress.xp))) : defaults.xp,
+    streakDays: stats.currentStreak,
+    lastVisitDate: defaults.lastVisitDate,
+  };
+}
+
 export function App() {
   const [booting, setBooting] = useState(true);
-  const [inLanding, setInLanding] = useState(true);
-  const [page, setPage] = useState<PageId>('home');
-  const [theme, setTheme] = useState<'sage' | 'dark'>('sage');
-  const [lang, setLang] = useState<Language>('en');
-  const [searchQuery, setSearchQuery] = useState('');
-  const [progress, setProgress] = useState<UserProgress>(() => loadProgress());
+  const [initialRoute] = useState(readHashRoute);
+  const [initialLab] = useState(loadLabState);
+  const [inLanding, setInLanding] = useState(initialRoute.inLanding);
+  const [page, setPage] = useState<PageId>(initialRoute.page);
+  const [theme, setTheme] = useState<'sage' | 'dark'>(() => {
+    try {
+      return window.localStorage.getItem(THEME_KEY) === 'dark' ? 'dark' : 'sage';
+    } catch {
+      return 'sage';
+    }
+  });
+  const [lang, setLang] = useState<Language>(() => {
+      try {
+        return window.localStorage.getItem(LANG_KEY) === 'hi' ? 'hi' : 'en';
+      } catch {
+        return 'en';
+      }
+    });
+    const [searchQuery, setSearchQuery] = useState('');
+    const [guestProgress] = useState<UserProgress>(() => loadProgress());
+    const [progress, setProgress] = useState<UserProgress>(guestProgress);
+    const [user, setUser] = useState<User | null>(null);
+    const [authLoading, setAuthLoading] = useState(true);
+    const [enrollments, setEnrollments] = useState<Enrollment[]>([]);
+    const [catalog, setCatalog] = useState<CourseSummary[]>([]);
+    const [selectedCourseId, setSelectedCourseId] = useState<string | null>(null);
+      const [pendingCourseId, setPendingCourseId] = useState<string | null>(null);
+      const [authMode, setAuthMode] = useState<'login' | 'signup'>('login');
+    const [storageError, setStorageError] = useState(false);
+    const mountedHash = useRef(false);
+    const syncingFromHistory = useRef(false);
 
-  // Shared Circuit Lab state (also inspected by AI Tutor, Noise Simulator, and Algorithms "See it as a circuit")
-  const [labQubits, setLabQubits] = useState(2);
-  const [labOps, setLabOps] = useState<CircuitOp[]>(LAB_PRESETS.bell.ops);
-  const [stepMode, setStepMode] = useState(false);
-  const [stepIdx, setStepIdx] = useState(0);
+    // Shared Circuit Lab state (also inspected by AI Tutor, Noise Simulator, and Algorithms "See it as a circuit")
+    const [labQubits, setLabQubits] = useState(initialLab.labQubits);
+    const [labOps, setLabOps] = useState<CircuitOp[]>(initialLab.labOps);
+    const [stepMode, setStepMode] = useState(initialLab.stepMode);
+    const [stepIdx, setStepIdx] = useState(initialLab.stepIdx);
 
-  // Brief cozy loading screen on mount
-  useEffect(() => {
-    const timer = window.setTimeout(() => setBooting(false), 450);
-    return () => window.clearTimeout(timer);
-  }, []);
+    // Brief cozy loading screen on mount
+        useEffect(() => {
+          const timer = window.setTimeout(() => setBooting(false), 450);
+          return () => window.clearTimeout(timer);
+        }, []);
 
-  // Sync theme attribute to <html>
-  useEffect(() => {
-    document.documentElement.setAttribute('data-theme', theme);
-  }, [theme]);
+        // Load the public catalog so course browsing works even before a session is known.
+        useEffect(() => {
+          let cancelled = false;
+          api.catalog()
+            .then((data) => {
+              if (!cancelled) setCatalog(data.courses);
+            })
+            .catch(() => {
+              if (!cancelled) setCatalog([]);
+            });
+          return () => {
+            cancelled = true;
+          };
+        }, []);
 
-  // Persist progress
-  useEffect(() => {
-    saveProgress(progress);
-  }, [progress]);
+        // Restore the session on mount. The app still runs locally as a guest if the
+        // API is unavailable, so a down server never locks the learner out.
+        useEffect(() => {
+          let cancelled = false;
+          api.me()
+            .then((data) => {
+              if (cancelled) return;
+              setUser(data.user);
+              setProgress(mergeServerProgress(data.progress, data.stats));
+              setEnrollments(data.enrollments);
+              setLang(data.user.language === 'hi' ? 'hi' : 'en');
+            })
+            .catch(() => {
+              if (!cancelled) setUser(null);
+            })
+            .finally(() => {
+              if (!cancelled) setAuthLoading(false);
+            });
+          return () => {
+            cancelled = true;
+          };
+        }, []);
+
+        // A signed-in visitor who lands on the marketing page should enter the app.
+        useEffect(() => {
+          if (!authLoading && user && inLanding) {
+            setInLanding(false);
+            setPage('home');
+          }
+        }, [authLoading, user, inLanding]);
+
+    // Sync theme attribute to <html>
+    useEffect(() => {
+      document.documentElement.setAttribute('data-theme', theme);
+    }, [theme]);
+
+    // Persist theme and language; also mirror the language on <html>.
+    useEffect(() => {
+      try {
+        window.localStorage.setItem(THEME_KEY, theme);
+      } catch {
+        // Storage can be unavailable (private mode/quota); the current session still works.
+      }
+    }, [theme]);
+
+    useEffect(() => {
+      try {
+        window.localStorage.setItem(LANG_KEY, lang);
+      } catch {
+        // Ignore storage failures; the language still applies for this session.
+      }
+    }, [lang]);
+
+    useEffect(() => {
+      document.documentElement.lang = lang;
+    }, [lang]);
+
+    // Persist progress and surface storage failures instead of silently dropping them.
+    useEffect(() => {
+      setStorageError(!saveProgress(progress));
+    }, [progress]);
+
+    // Persist the Circuit Lab so reloads/resume can restore the user's work.
+    useEffect(() => {
+      try {
+        window.localStorage.setItem(
+          LAB_KEY,
+          JSON.stringify({ labQubits, labOps, stepMode, stepIdx }),
+        );
+      } catch {
+        // Lab autosave is best-effort; progress storage has its own error state.
+      }
+    }, [labQubits, labOps, stepMode, stepIdx]);
+
+    // Keep the hash in sync with the current route; initial mount uses the URL as-is.
+    useEffect(() => {
+      if (!mountedHash.current) {
+        mountedHash.current = true;
+        return;
+      }
+      if (syncingFromHistory.current) {
+        syncingFromHistory.current = false;
+        return;
+      }
+      window.history.pushState(null, '', inLanding ? '#/' : `#/${page}`);
+    }, [inLanding, page]);
+
+    // Back/Forward and manual hash edits restore the matching page.
+    useEffect(() => {
+      const syncRoute = () => {
+        syncingFromHistory.current = true;
+        const route = readHashRoute();
+        setInLanding(route.inLanding);
+        setPage(route.page);
+        // If the destination matches the current page (e.g. Back to where we are),
+        // React may not re-run the route effect; clear the guard so the next
+        // navigation is still recorded in history.
+        window.setTimeout(() => {
+          syncingFromHistory.current = false;
+        }, 0);
+      };
+      window.addEventListener('popstate', syncRoute);
+      window.addEventListener('hashchange', syncRoute);
+      return () => {
+        window.removeEventListener('popstate', syncRoute);
+        window.removeEventListener('hashchange', syncRoute);
+      };
+    }, []);
 
   const grantBadge = (prev: UserProgress, badgeId: string): string[] =>
-    prev.unlockedBadges.includes(badgeId) ? prev.unlockedBadges : [...prev.unlockedBadges, badgeId];
+      prev.unlockedBadges.includes(badgeId) ? prev.unlockedBadges : [...prev.unlockedBadges, badgeId];
 
-  const handleCompleteLesson = (lessonId: string) => {
-    setProgress((prev) => {
-      if (prev.completedLessons.includes(lessonId)) return prev;
-      return {
-        ...prev,
-        xp: prev.xp + 40,
-        completedLessons: [...prev.completedLessons, lessonId],
-        unlockedBadges: grantBadge(prev, 'first-spin'),
-      };
-    });
-  };
-
-  const handleBlochInteract = () => {
-    setProgress((prev) => {
-      if (prev.unlockedBadges.includes('bloch-pilot')) return prev;
-      return {
-        ...prev,
-        xp: prev.xp + 25,
-        unlockedBadges: grantBadge(prev, 'bloch-pilot'),
-      };
-    });
-  };
-
-  const handleEntangleBadge = () => {
-    setProgress((prev) => {
-      if (prev.unlockedBadges.includes('entangler')) return prev;
-      return {
-        ...prev,
-        xp: prev.xp + 30,
-        unlockedBadges: grantBadge(prev, 'entangler'),
-      };
-    });
-  };
-
-  const handleNoiseBadge = () => {
-    setProgress((prev) => {
-      if (prev.unlockedBadges.includes('noise-buster')) return prev;
-      return {
-        ...prev,
-        xp: prev.xp + 25,
-        unlockedBadges: grantBadge(prev, 'noise-buster'),
-      };
-    });
-  };
-
-  const handleQuizPassed = (quizId: string, xp: number) => {
-    setProgress((prev) => {
-      if (prev.completedQuizzes.includes(quizId)) return prev;
-      const nextQuizzes = [...prev.completedQuizzes, quizId];
-      let badges = prev.unlockedBadges;
-      if (nextQuizzes.length >= 3 && !badges.includes('quiz-whiz')) {
-        badges = [...badges, 'quiz-whiz'];
+    // Keep the local UI authoritative immediately, then mirror the change to the
+    // signed-in account. Guest mode simply keeps the local progress.
+    const applyLocalProgress = (updater: (prev: UserProgress) => UserProgress) => {
+      const next = updater(progress);
+      setProgress(next);
+      if (user) {
+        api.updateProgress(next)
+          .then(({ progress: serverProgress, stats }) => setProgress(mergeServerProgress(serverProgress, stats)))
+          .catch(() => {
+            // The local progress stays usable if the server is briefly unreachable.
+          });
       }
-      return {
-        ...prev,
-        xp: prev.xp + xp,
-        completedQuizzes: nextQuizzes,
-        unlockedBadges: badges,
-      };
-    });
-  };
+    };
 
-  const handlePuzzleSolved = (puzzleId: string, stars: number, xp: number) => {
-    setProgress((prev) => {
-      const oldStars = prev.puzzleStars[puzzleId] ?? 0;
-      const firstTime = oldStars === 0;
-      const bestStars = Math.max(oldStars, stars);
-      let badges = prev.unlockedBadges;
-      if (bestStars === 3 && !badges.includes('puzzle-master')) {
-        badges = [...badges, 'puzzle-master'];
-      }
-      return {
-        ...prev,
-        xp: prev.xp + (firstTime ? xp : 0),
-        puzzleStars: { ...prev.puzzleStars, [puzzleId]: bestStars },
-        unlockedBadges: badges,
-      };
-    });
-  };
+    const handleCompleteLesson = (lessonId: string) => {
+      applyLocalProgress((prev) => {
+        if (prev.completedLessons.includes(lessonId)) return prev;
+        return {
+          ...prev,
+          xp: prev.xp + 40,
+          completedLessons: [...prev.completedLessons, lessonId],
+          unlockedBadges: grantBadge(prev, 'first-spin'),
+        };
+      });
+    };
+
+    const handleBlochInteract = () => {
+      applyLocalProgress((prev) => {
+        if (prev.unlockedBadges.includes('bloch-pilot')) return prev;
+        return {
+          ...prev,
+          xp: prev.xp + 25,
+          unlockedBadges: grantBadge(prev, 'bloch-pilot'),
+        };
+      });
+    };
+
+    const handleEntangleBadge = () => {
+      applyLocalProgress((prev) => {
+        if (prev.unlockedBadges.includes('entangler')) return prev;
+        return {
+          ...prev,
+          xp: prev.xp + 30,
+          unlockedBadges: grantBadge(prev, 'entangler'),
+        };
+      });
+    };
+
+    const handleNoiseBadge = () => {
+      applyLocalProgress((prev) => {
+        if (prev.unlockedBadges.includes('noise-buster')) return prev;
+        return {
+          ...prev,
+          xp: prev.xp + 25,
+          unlockedBadges: grantBadge(prev, 'noise-buster'),
+        };
+      });
+    };
+
+    const handleQuizPassed = (quizId: string, xp: number) => {
+      applyLocalProgress((prev) => {
+        if (prev.completedQuizzes.includes(quizId)) return prev;
+        const nextQuizzes = [...prev.completedQuizzes, quizId];
+        let badges = prev.unlockedBadges;
+        if (nextQuizzes.length >= 3 && !badges.includes('quiz-whiz')) {
+          badges = [...badges, 'quiz-whiz'];
+        }
+        return {
+          ...prev,
+          xp: prev.xp + xp,
+          completedQuizzes: nextQuizzes,
+          unlockedBadges: badges,
+        };
+      });
+    };
+
+    const handlePuzzleSolved = (puzzleId: string, stars: number, xp: number) => {
+      applyLocalProgress((prev) => {
+        const oldStars = prev.puzzleStars[puzzleId] ?? 0;
+        const firstTime = oldStars === 0;
+        const bestStars = Math.max(oldStars, stars);
+        let badges = prev.unlockedBadges;
+        if (bestStars === 3 && !badges.includes('puzzle-master')) {
+          badges = [...badges, 'puzzle-master'];
+        }
+        return {
+          ...prev,
+          xp: prev.xp + (firstTime ? xp : 0),
+          puzzleStars: { ...prev.puzzleStars, [puzzleId]: bestStars },
+          unlockedBadges: badges,
+        };
+      });
+    };
 
   // Circuit Lab simulation + Step-Through snapshots
   const snapshots = useMemo(() => stepThroughCircuit(labQubits, labOps), [labQubits, labOps]);
@@ -197,8 +515,9 @@ export function App() {
   );
 
   const navItems: { id: PageId; label: string; icon: React.ReactNode }[] = [
-    { id: 'home', label: t(lang, 'navHome'), icon: <Home size={17} /> },
-    { id: 'learn', label: t(lang, 'navLearn'), icon: <BookOpen size={17} /> },
+      { id: 'home', label: t(lang, 'navHome'), icon: <Home size={17} /> },
+      { id: 'courses', label: t(lang, 'navCourses'), icon: <GraduationCap size={17} /> },
+      { id: 'learn', label: t(lang, 'navLearn'), icon: <BookOpen size={17} /> },
     { id: 'bloch', label: t(lang, 'navBloch'), icon: <Compass size={17} /> },
     { id: 'circuit', label: t(lang, 'navCircuit'), icon: <Cpu size={17} /> },
     { id: 'entanglement', label: t(lang, 'navEntanglement'), icon: <Link2 size={17} /> },
@@ -208,25 +527,110 @@ export function App() {
     { id: 'progress', label: t(lang, 'navProgress'), icon: <Award size={17} /> },
     { id: 'glossary', label: t(lang, 'navGlossary'), icon: <MessageSquare size={17} /> },
     { id: 'settings', label: t(lang, 'navSettings'), icon: <Settings size={17} /> },
-  ];
+        ...(user?.role === 'admin'
+          ? [{ id: 'admin' as PageId, label: t(lang, 'navAdmin'), icon: <ShieldCheck size={17} /> }]
+          : []),
+      ];
 
-  const handleSearchSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    const q = searchQuery.trim().toLowerCase();
-    if (!q) return;
-    if (q.includes('bloch')) setPage('bloch');
-    else if (q.includes('circuit')) setPage('circuit');
-    else if (q.includes('entangl') || q.includes('bell')) setPage('entanglement');
-    else if (q.includes('grover') || q.includes('shor') || q.includes('deutsch') || q.includes('algo')) setPage('algorithms');
-    else if (q.includes('noise') || q.includes('error')) setPage('noise');
-    else if (q.includes('quiz') || q.includes('puzzle')) setPage('challenges');
-    else if (q.includes('superposition') || q.includes('interference') || q.includes('measure')) setPage('learn');
-    else setPage('glossary');
+    const pageTitle = navItems.find((item) => item.id === page)?.label ?? t(lang, 'brandName');
+
+    const handleSearchSubmit = (e: React.FormEvent) => {
+      e.preventDefault();
+      const q = searchQuery.trim().toLowerCase();
+      if (!q) return;
+      if (q.includes('home') || q.includes('dashboard')) setPage('home');
+            else if (q.includes('admin')) setPage('admin');
+            else if (q.includes('course')) setPage('courses');
+            else if (q.includes('learn') || q.includes('lesson')) setPage('learn');
+      else if (q.includes('bloch')) setPage('bloch');
+      else if (q.includes('circuit')) setPage('circuit');
+      else if (q.includes('entangl') || q.includes('bell')) setPage('entanglement');
+      else if (q.includes('grover') || q.includes('shor') || q.includes('deutsch') || q.includes('algo')) setPage('algorithms');
+      else if (q.includes('noise') || q.includes('error')) setPage('noise');
+      else if (q.includes('quiz') || q.includes('puzzle') || q.includes('challenge')) setPage('challenges');
+      else if (q.includes('progress') || q.includes('streak') || q.includes('badge')) setPage('progress');
+      else if (q.includes('settings') || q.includes('preference') || q.includes('theme') || q.includes('language')) setPage('settings');
+      else if (q.includes('glossary') || q.includes('term') || q.includes('tutor') || q.includes('dictionary')) setPage('glossary');
+      else if (q.includes('superposition') || q.includes('interference') || q.includes('measure')) setPage('learn');
+      else setPage('glossary');
+    };
+
+  const handleAuthenticated = (data: MeResponse) => {
+    setUser(data.user);
+    setProgress(mergeServerProgress(data.progress, data.stats));
+    setEnrollments(data.enrollments);
+    setLang(data.user.language === 'hi' ? 'hi' : 'en');
+    setInLanding(false);
+    if (pendingCourseId) {
+      setSelectedCourseId(pendingCourseId);
+      setPage('courses');
+      api.enroll(pendingCourseId)
+        .then(() => api.progress())
+        .then((result) => {
+          setProgress(mergeServerProgress(result.progress, result.stats));
+          setEnrollments(result.enrollments);
+        })
+        .catch(() => undefined)
+        .finally(() => setPendingCourseId(null));
+    } else {
+          setPendingCourseId(null);
+          setPage('courses');
+        }
+  };
+
+  const handleEnroll = async (courseId: string) => {
+    if (!user) {
+      setPendingCourseId(courseId);
+      setPage('auth');
+      return;
+    }
+    await api.enroll(courseId);
+    const result = await api.progress();
+    setProgress(mergeServerProgress(result.progress, result.stats));
+    setEnrollments(result.enrollments);
+  };
+
+  const handleLessonComplete = (data: LessonCompleteResponse) => {
+    setProgress(mergeServerProgress(data.progress, data.stats));
+    setEnrollments(data.enrollments);
+  };
+
+  const handleLogout = async () => {
+    try {
+      await api.logout();
+    } catch {
+      // Clear the local session even if the request failed; the next visit will
+      // attempt the server session again.
+    }
+    setUser(null);
+    setEnrollments([]);
+    setProgress(guestProgress);
+    setSelectedCourseId(null);
+    setPendingCourseId(null);
+    setPage('home');
+    setInLanding(false);
+  };
+
+  const handleLangChange = (next: Language) => {
+    setLang(next);
+    if (user) {
+      api.setLanguage(next)
+        .then(({ user: updated }) => setUser(updated))
+        .catch(() => undefined);
+    }
+  };
+
+  const resetLocalProgress = () => {
+    applyLocalProgress((prev) => ({
+      ...getDefaultProgress(),
+      reducedMotionOverride: prev.reducedMotionOverride,
+    }));
   };
 
   const lvl = getLevelInfo(progress.xp);
+  const levelTitle = lang === 'hi' ? lvl.titleHi : lvl.title;
 
-  if (booting) {
+  if (booting || authLoading) {
     return (
       <div className="min-h-screen bg-[#07090D] text-amber-200 flex flex-col items-center justify-center gap-4">
         <QubiMascot mood="loading" size={110} className="qubi-float" />
@@ -234,24 +638,59 @@ export function App() {
           Warming up Cute Qubit...
         </p>
       </div>
-    );
-  }
+          );
+        }
 
-  return (
-    <MotionConfig reducedMotion={progress.reducedMotionOverride ? 'always' : 'user'}>
-      <div className={progress.reducedMotionOverride ? 'reduced-motion' : ''}>
-        {inLanding ? (
+        if (page === 'auth') {
+          return (
+            <ErrorBoundary>
+              <AuthView
+                lang={lang}
+                mode={authMode}
+                onModeChange={setAuthMode}
+                onAuthenticated={handleAuthenticated}
+                onBack={() => {
+                  setInLanding(false);
+                  setPage('home');
+                }}
+              />
+            </ErrorBoundary>
+          );
+        }
+
+        return (
+            <ErrorBoundary>
+        <MotionConfig reducedMotion={progress.reducedMotionOverride ? 'always' : 'user'}>
+          <div className={progress.reducedMotionOverride ? 'reduced-motion' : ''}>
+            {storageError && (
+              <div
+                role="alert"
+                className="bg-rose-500/15 border-b border-rose-500/40 px-4 py-2 text-center text-xs font-semibold text-rose-200"
+              >
+                Progress could not be saved in this browser (storage is full or blocked).
+                Your changes are active for this session.
+              </div>
+            )}
+            {inLanding ? (
           <LandingHero
-            lang={lang}
-            onStart={() => {
-              setInLanding(false);
-              setPage('home');
-            }}
-            onOpenBloch={() => {
-              setInLanding(false);
-              setPage('bloch');
-            }}
-          />
+                      lang={lang}
+                      onStart={() => {
+                        setInLanding(false);
+                        setPage('courses');
+                      }}
+                      onOpenBloch={() => {
+                        setInLanding(false);
+                        setPage('bloch');
+                      }}
+                      onCourses={() => {
+                        setInLanding(false);
+                        setPage('courses');
+                      }}
+                      onSignIn={() => {
+                        setInLanding(false);
+                        setPage('auth');
+                      }}
+                    />
         ) : (
           <div className="min-h-screen flex flex-col md:flex-row pb-20 md:pb-0">
             {/* Desktop Left Sidebar */}
@@ -276,7 +715,7 @@ export function App() {
                 <div className="p-3.5 rounded-2xl bg-[var(--sage-card-alt)] border border-[var(--sage-border)] space-y-2">
                   <div className="flex items-center justify-between text-xs font-bold">
                     <span>
-                      {t(lang, 'level')} {lvl.level} • {lvl.title}
+                      {t(lang, 'level')} {lvl.level} • {levelTitle}
                     </span>
                     <span className="text-[#1F5A4A] dark:text-amber-300">
                       {progress.xp} {t(lang, 'xp')}
@@ -331,12 +770,42 @@ export function App() {
                 </form>
 
                 <div className="flex items-center gap-2">
-                  {/* Language Toggle */}
+                                  {user ? (
+                                    <>
+                                      <span className="hidden xl:inline text-xs font-bold">{user.name}</span>
+                                      {user.role === 'admin' && (
+                                        <span className="px-2 py-1 rounded-full bg-amber-400/20 text-amber-200 text-[10px] font-black">
+                                          {t(lang, 'navAdmin')}
+                                        </span>
+                                      )}
+                                      <button
+                                        type="button"
+                                        onClick={() => void handleLogout()}
+                                        className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-bold bg-[var(--sage-card-alt)] border border-[var(--sage-border)] hover:border-[#1F5A4A]"
+                                      >
+                                        <LogOut size={13} />
+                                        <span className="hidden sm:inline">{t(lang, 'signOut')}</span>
+                                      </button>
+                                    </>
+                                  ) : (
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        setInLanding(false);
+                                        setPage('auth');
+                                      }}
+                                      className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-bold bg-amber-400 text-[#07090D] hover:bg-amber-300"
+                                    >
+                                      <LogIn size={13} />
+                                      <span className="hidden sm:inline">{t(lang, 'signIn')}</span>
+                                    </button>
+                                  )}
+                                  {/* Language Toggle */}
                   <button
                     type="button"
-                    onClick={() => setLang((l) => (l === 'en' ? 'hi' : 'en'))}
+                    onClick={() => handleLangChange(lang === 'en' ? 'hi' : 'en')}
                     className="px-3.5 py-1.5 rounded-full text-xs font-bold bg-[var(--sage-card-alt)] border border-[var(--sage-border)] hover:border-[#1F5A4A]"
-                    aria-label="Toggle language between English and Hindi"
+                    aria-label={`${lang === 'en' ? 'English / हिंदी' : 'हिंदी / English'} — toggle language`}
                   >
                     {lang === 'en' ? 'English / हिंदी' : 'हिंदी / English'}
                   </button>
@@ -346,7 +815,7 @@ export function App() {
                     type="button"
                     onClick={() => setTheme((th) => (th === 'sage' ? 'dark' : 'sage'))}
                     className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-bold bg-[var(--sage-card-alt)] border border-[var(--sage-border)] hover:border-[#1F5A4A]"
-                    aria-label="Toggle site light or dark theme"
+                    aria-label={`${theme === 'sage' ? t(lang, 'darkSite') : t(lang, 'sageSite')} — toggle site theme`}
                   >
                     {theme === 'sage' ? <Moon size={13} /> : <Sun size={13} />}
                     <span className="hidden sm:inline">
@@ -358,15 +827,50 @@ export function App() {
 
               {/* Page View Area */}
               <main className="flex-1 p-4 sm:p-7 max-w-6xl w-full mx-auto">
-                <AnimatePresence mode="wait">
-                  <motion.div
-                    key={page}
-                    initial={{ opacity: 0, y: 8 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    exit={{ opacity: 0, y: -6 }}
-                    transition={{ duration: 0.18 }}
-                  >
-                    {page === 'home' && (
+                <motion.div
+                                  key={page}
+                                  initial={{ opacity: 0, y: 8 }}
+                                  animate={{ opacity: 1, y: 0 }}
+                                  transition={{ duration: 0.18 }}
+                                >
+                                      <h1 className="sr-only">{pageTitle}</h1>
+                                                                            {page === 'courses' && (
+                                                                              <CoursesView
+                                                                                lang={lang}
+                                                                                user={user}
+                                                                                catalog={catalog}
+                                                                                enrollments={enrollments}
+                                                                                progress={progress}
+                                                                                selectedCourseId={selectedCourseId}
+                                                                                onSelectCourse={setSelectedCourseId}
+                                                                                onEnroll={handleEnroll}
+                                                                                onLessonComplete={handleLessonComplete}
+                                                                                onRequireLogin={(courseId) => {
+                                                                                  setPendingCourseId(courseId);
+                                                                                  setPage('auth');
+                                                                                }}
+                                                                                onNavigate={setPage}
+                                                                              />
+                                                                            )}
+
+                                                                            {page === 'admin' &&
+                                                                              (user?.role === 'admin' ? (
+                                                                                <AdminView lang={lang} onBack={() => setPage('home')} />
+                                                                              ) : (
+                                                                                <div className="sage-card p-10 text-center text-sm">
+                                                                                  <h3 className="text-lg font-black">Admin access required</h3>
+                                                                                  <p className="mt-2 opacity-75">Sign in with an administrator account to manage the site.</p>
+                                                                                  <button
+                                                                                    type="button"
+                                                                                    onClick={() => setPage('auth')}
+                                                                                    className="btn-sage mt-4 px-4 py-2 text-xs"
+                                                                                  >
+                                                                                    Sign in
+                                                                                  </button>
+                                                                                </div>
+                                                                              ))}
+
+                                                                            {page === 'home' && (
                       <HomeDashboard lang={lang} progress={progress} onNavigate={setPage} />
                     )}
 
@@ -433,7 +937,7 @@ export function App() {
                                 setLabOps(ops);
                                 setStepIdx(0);
                               }}
-                              onRun={() => setStepMode(false)}
+                              onRun={stepMode ? () => setStepMode(false) : undefined}
                               onReset={() => {
                                 setLabOps([]);
                                 setStepMode(false);
@@ -486,7 +990,7 @@ export function App() {
                       />
                     )}
 
-                    {page === 'progress' && <ProgressView progress={progress} />}
+                    {page === 'progress' && <ProgressView lang={lang} progress={progress} />}
 
                     {page === 'glossary' && (
                       <GlossaryTutorView
@@ -502,19 +1006,18 @@ export function App() {
                         lang={lang}
                         progress={progress}
                         onToggleTheme={() => setTheme((th) => (th === 'sage' ? 'dark' : 'sage'))}
-                        onChangeLang={setLang}
-                        onToggleReducedMotion={() =>
-                          setProgress((prev) => ({
-                            ...prev,
-                            reducedMotionOverride: !prev.reducedMotionOverride,
-                          }))
-                        }
-                        onResetProgress={() => setProgress(getDefaultProgress())}
+                        onChangeLang={handleLangChange}
+                                                onToggleReducedMotion={() =>
+                                                  setProgress((prev) => ({
+                                                    ...prev,
+                                                    reducedMotionOverride: !prev.reducedMotionOverride,
+                                                  }))
+                                                }
+                                                onResetProgress={resetLocalProgress}
                       />
                     )}
                   </motion.div>
-                </AnimatePresence>
-              </main>
+                                </main>
             </div>
 
             {/* Mobile Bottom Tab Bar */}
@@ -522,25 +1025,28 @@ export function App() {
               className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-[var(--sage-card)]/95 backdrop-blur-md border-t border-[var(--sage-border)] flex justify-around py-2 px-1 overflow-x-auto"
               aria-label="Mobile bottom navigation"
             >
-              {navItems.slice(0, 6).map((item) => (
+              {navItems.map((item) => (
                 <button
                   key={item.id}
                   type="button"
                   onClick={() => setPage(item.id)}
                   className={`flex flex-col items-center gap-0.5 px-2 py-1 rounded-xl text-[10px] font-bold ${
-                    page === item.id ? 'text-[#1F5A4A] dark:text-amber-300' : 'opacity-65'
-                  }`}
+                                      page === item.id
+                                        ? 'text-[#1F5A4A] dark:text-amber-300'
+                                        : 'text-[#4B5B55] dark:text-slate-300'
+                                    }`}
                 >
                   {item.icon}
                   <span>{item.label.split(' ')[0]}</span>
                 </button>
               ))}
             </nav>
-          </div>
-        )}
-      </div>
-    </MotionConfig>
-  );
-}
+                      </div>
+                    )}
+                  </div>
+                  </MotionConfig>
+                  </ErrorBoundary>
+              );
+            }
 
 export default App;

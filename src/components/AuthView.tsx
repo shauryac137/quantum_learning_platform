@@ -1,0 +1,208 @@
+import React, { useEffect, useState } from 'react';
+import { ArrowLeft, LockKeyhole, Sparkles } from 'lucide-react';
+import { api, ApiError, type MeResponse } from '../lib/api';
+import { t, type Language } from '../data/i18n';
+
+interface AuthViewProps {
+  lang: Language;
+  mode: 'login' | 'signup';
+  onModeChange: (mode: 'login' | 'signup') => void;
+  onAuthenticated: (data: MeResponse) => void;
+  onBack: () => void;
+}
+
+function friendlyAuthError(error: unknown, lang: Language): string {
+  if (error instanceof ApiError) {
+    if (error.status === 401) return t(lang, 'invalidCredentials');
+    if (error.status === 409) return t(lang, 'emailInUse');
+    if (error.status === 400) return t(lang, 'invalidSignup');
+    if (error.status === 429) return t(lang, 'tooManyAttempts');
+    return error.message;
+  }
+  return t(lang, 'networkError');
+}
+
+export const AuthView: React.FC<AuthViewProps> = ({
+  lang,
+  mode,
+  onModeChange,
+  onAuthenticated,
+  onBack,
+}) => {
+  const [name, setName] = useState('');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
+
+  const isSignup = mode === 'signup';
+
+  useEffect(() => {
+    setError(null);
+  }, [mode]);
+
+  async function handleSubmit(event: React.FormEvent) {
+    event.preventDefault();
+    setError(null);
+    if (isSignup && name.trim().length < 2) {
+      setError(t(lang, 'nameTooShort'));
+      return;
+    }
+    if (password.length < 8) {
+      setError(t(lang, 'passwordTooShort'));
+      return;
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
+      setError(t(lang, 'invalidSignup'));
+      return;
+    }
+    setLoading(true);
+    try {
+      const data = isSignup
+        ? await api.signup(name.trim(), email.trim().toLowerCase(), password)
+        : await api.login(email.trim().toLowerCase(), password);
+      onAuthenticated(data);
+    } catch (err) {
+      setError(friendlyAuthError(err, lang));
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  return (
+    <div className="min-h-screen bg-[#07090D] text-[#F8FBF7] flex flex-col">
+      <header className="flex items-center justify-between px-5 py-4 border-b border-white/10">
+        <button type="button" onClick={onBack} className="inline-flex items-center gap-2 text-xs font-bold text-slate-300 hover:text-amber-200">
+          <ArrowLeft size={15} /> {t(lang, 'backHome')}
+        </button>
+        <div className="flex items-center gap-2">
+          <LockKeyhole size={16} className="text-amber-300" />
+          <span className="font-display font-black text-sm">{t(lang, 'brandName')}</span>
+        </div>
+      </header>
+
+      <main className="flex-1 grid lg:grid-cols-2 max-w-5xl w-full mx-auto my-auto py-10 px-5 gap-8 items-center">
+        <section className="hidden lg:block space-y-6">
+          <span className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-amber-500/15 border border-amber-400/35 text-amber-300 text-xs font-bold">
+            <Sparkles size={13} /> {t(lang, 'authTagline')}
+          </span>
+          <h1 className="font-display font-black text-4xl leading-tight">
+            {t(lang, 'authTitle')}
+          </h1>
+          <p className="text-slate-300 leading-relaxed">{t(lang, 'authSubtitle')}</p>
+          <div className="grid gap-3 text-sm text-slate-300">
+            <div className="rounded-2xl border border-white/10 bg-white/5 p-4">
+              <strong className="text-amber-200">{t(lang, 'saveProgress')}</strong>
+              <p className="mt-1">{t(lang, 'saveProgressHint')}</p>
+            </div>
+            <div className="rounded-2xl border border-white/10 bg-white/5 p-4">
+              <strong className="text-amber-200">{t(lang, 'multiCourse')}</strong>
+              <p className="mt-1">{t(lang, 'multiCourseHint')}</p>
+            </div>
+          </div>
+        </section>
+
+        <section className="rounded-3xl border border-white/10 bg-[#0E1420]/90 p-6 shadow-[0_0_60px_rgba(255,167,38,0.08)]">
+          <div className="flex items-center justify-between gap-3 mb-5">
+            <div>
+              <h2 className="text-2xl font-black">{isSignup ? t(lang, 'signupTitle') : t(lang, 'loginTitle')}</h2>
+              <p className="text-xs text-slate-400 mt-1">
+                {isSignup ? t(lang, 'signupHint') : t(lang, 'loginHint')}
+              </p>
+            </div>
+            <div className="flex rounded-full bg-white/5 p-1 text-xs font-bold">
+              <button
+                type="button"
+                onClick={() => onModeChange('login')}
+                className={`px-3 py-1.5 rounded-full transition ${!isSignup ? 'bg-amber-400 text-[#07090D]' : 'text-slate-300 hover:text-white'}`}
+              >
+                {t(lang, 'login')}
+              </button>
+              <button
+                type="button"
+                onClick={() => onModeChange('signup')}
+                className={`px-3 py-1.5 rounded-full transition ${isSignup ? 'bg-amber-400 text-[#07090D]' : 'text-slate-300 hover:text-white'}`}
+              >
+                {t(lang, 'signup')}
+              </button>
+            </div>
+          </div>
+
+          <form onSubmit={handleSubmit} className="space-y-4">
+            {isSignup && (
+              <div>
+                <label className="block text-xs font-bold text-slate-300 mb-1.5" htmlFor="auth-name">
+                  {t(lang, 'name')}
+                </label>
+                <input
+                  id="auth-name"
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  autoComplete="name"
+                  className="w-full px-4 py-2.5 rounded-xl bg-[#07090D] border border-white/10 text-sm outline-none focus:border-amber-400/70"
+                  placeholder={t(lang, 'namePlaceholder')}
+                />
+              </div>
+            )}
+            <div>
+              <label className="block text-xs font-bold text-slate-300 mb-1.5" htmlFor="auth-email">
+                {t(lang, 'email')}
+              </label>
+              <input
+                id="auth-email"
+                type="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                autoComplete="email"
+                required
+                className="w-full px-4 py-2.5 rounded-xl bg-[#07090D] border border-white/10 text-sm outline-none focus:border-amber-400/70"
+                placeholder="you@example.com"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-bold text-slate-300 mb-1.5" htmlFor="auth-password">
+                {t(lang, 'password')}
+              </label>
+              <input
+                id="auth-password"
+                type="password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                autoComplete={isSignup ? 'new-password' : 'current-password'}
+                required
+                className="w-full px-4 py-2.5 rounded-xl bg-[#07090D] border border-white/10 text-sm outline-none focus:border-amber-400/70"
+                placeholder="••••••••"
+              />
+              <p className="text-[11px] text-slate-500 mt-1.5">{t(lang, 'passwordHint')}</p>
+            </div>
+
+            {error && (
+              <div role="alert" className="rounded-xl border border-rose-400/40 bg-rose-500/10 px-3 py-2 text-xs font-semibold text-rose-200">
+                {error}
+              </div>
+            )}
+
+            <button
+              type="submit"
+              disabled={loading}
+              className="btn-amber w-full justify-center px-5 py-3 text-sm disabled:opacity-60"
+            >
+              {loading ? (isSignup ? t(lang, 'creatingAccount') : t(lang, 'signingIn')) : isSignup ? t(lang, 'createAccount') : t(lang, 'signIn')}
+            </button>
+          </form>
+
+          <p className="mt-5 text-center text-xs text-slate-400">
+            {isSignup ? t(lang, 'haveAccount') : t(lang, 'noAccount')}{' '}
+            <button
+              type="button"
+              onClick={() => onModeChange(isSignup ? 'login' : 'signup')}
+              className="font-bold text-amber-300 hover:underline"
+            >
+              {isSignup ? t(lang, 'login') : t(lang, 'signup')}
+            </button>
+          </p>
+        </section>
+      </main>
+    </div>
+  );
+};
