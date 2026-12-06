@@ -354,8 +354,25 @@ export function App() {
     }, [lang]);
 
     useEffect(() => {
-      document.documentElement.lang = lang;
-    }, [lang]);
+          document.documentElement.lang = lang;
+        }, [lang]);
+
+        useEffect(() => {
+          document.title = t(lang, 'metaTitle');
+          const meta = document.querySelector('meta[name="description"]');
+          if (meta) meta.setAttribute('content', t(lang, 'metaDescription'));
+        }, [lang]);
+
+        // Keep other open tabs in sync when language changes in one tab.
+        useEffect(() => {
+          const onStorage = (event: StorageEvent) => {
+            if (event.key === LANG_KEY && (event.newValue === 'en' || event.newValue === 'hi')) {
+              setLang(event.newValue);
+            }
+          };
+          window.addEventListener('storage', onStorage);
+          return () => window.removeEventListener('storage', onStorage);
+        }, []);
 
     // Persist progress and surface storage failures instead of silently dropping them.
     useEffect(() => {
@@ -514,23 +531,23 @@ export function App() {
     [stepMode, snapshots, safeStepIdx, labQubits, labOps],
   );
 
-  const navItems: { id: PageId; label: string; icon: React.ReactNode }[] = [
-      { id: 'home', label: t(lang, 'navHome'), icon: <Home size={17} /> },
-      { id: 'courses', label: t(lang, 'navCourses'), icon: <GraduationCap size={17} /> },
-      { id: 'learn', label: t(lang, 'navLearn'), icon: <BookOpen size={17} /> },
-    { id: 'bloch', label: t(lang, 'navBloch'), icon: <Compass size={17} /> },
-    { id: 'circuit', label: t(lang, 'navCircuit'), icon: <Cpu size={17} /> },
-    { id: 'entanglement', label: t(lang, 'navEntanglement'), icon: <Link2 size={17} /> },
-    { id: 'algorithms', label: t(lang, 'navAlgorithms'), icon: <Sparkles size={17} /> },
-    { id: 'challenges', label: t(lang, 'navChallenges'), icon: <Trophy size={17} /> },
-    { id: 'noise', label: t(lang, 'navNoise'), icon: <ShieldAlert size={17} /> },
-    { id: 'progress', label: t(lang, 'navProgress'), icon: <Award size={17} /> },
-    { id: 'glossary', label: t(lang, 'navGlossary'), icon: <MessageSquare size={17} /> },
-    { id: 'settings', label: t(lang, 'navSettings'), icon: <Settings size={17} /> },
-        ...(user?.role === 'admin'
-          ? [{ id: 'admin' as PageId, label: t(lang, 'navAdmin'), icon: <ShieldCheck size={17} /> }]
-          : []),
-      ];
+  const navItems: { id: PageId; label: string; shortLabel: string; icon: React.ReactNode }[] = [
+        { id: 'home', label: t(lang, 'navHome'), shortLabel: t(lang, 'navHome'), icon: <Home size={17} /> },
+        { id: 'courses', label: t(lang, 'navCourses'), shortLabel: t(lang, 'navCourses'), icon: <GraduationCap size={17} /> },
+        { id: 'learn', label: t(lang, 'navLearn'), shortLabel: t(lang, 'navLearn'), icon: <BookOpen size={17} /> },
+      { id: 'bloch', label: t(lang, 'navBloch'), shortLabel: t(lang, 'navBlochShort'), icon: <Compass size={17} /> },
+      { id: 'circuit', label: t(lang, 'navCircuit'), shortLabel: t(lang, 'navCircuitShort'), icon: <Cpu size={17} /> },
+      { id: 'entanglement', label: t(lang, 'navEntanglement'), shortLabel: t(lang, 'navEntanglement'), icon: <Link2 size={17} /> },
+      { id: 'algorithms', label: t(lang, 'navAlgorithms'), shortLabel: t(lang, 'navAlgorithms'), icon: <Sparkles size={17} /> },
+      { id: 'challenges', label: t(lang, 'navChallenges'), shortLabel: t(lang, 'navChallenges'), icon: <Trophy size={17} /> },
+      { id: 'noise', label: t(lang, 'navNoise'), shortLabel: t(lang, 'navNoiseShort'), icon: <ShieldAlert size={17} /> },
+      { id: 'progress', label: t(lang, 'navProgress'), shortLabel: t(lang, 'navProgress'), icon: <Award size={17} /> },
+      { id: 'glossary', label: t(lang, 'navGlossary'), shortLabel: t(lang, 'navGlossaryShort'), icon: <MessageSquare size={17} /> },
+      { id: 'settings', label: t(lang, 'navSettings'), shortLabel: t(lang, 'navSettings'), icon: <Settings size={17} /> },
+          ...(user?.role === 'admin'
+            ? [{ id: 'admin' as PageId, label: t(lang, 'navAdmin'), shortLabel: t(lang, 'navAdmin'), icon: <ShieldCheck size={17} /> }]
+            : []),
+        ];
 
     const pageTitle = navItems.find((item) => item.id === page)?.label ?? t(lang, 'brandName');
 
@@ -1037,7 +1054,7 @@ export function App() {
                                     }`}
                 >
                   {item.icon}
-                  <span>{item.label.split(' ')[0]}</span>
+                  <span>{item.shortLabel}</span>
                 </button>
               ))}
             </nav>
