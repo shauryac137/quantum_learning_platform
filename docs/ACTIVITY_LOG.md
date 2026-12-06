@@ -1,0 +1,120 @@
+# Cute Qubit — Activity Log
+
+This is the running record of the feature expansion requested on 2026-12-06. It is written as work is completed and verified. Times are India Standard Time (IST) where known; earlier phases are grouped because the session log was compacted.
+
+## Request
+
+The user asked for four things:
+1. Hindi should translate more than the main navigation — including details.
+2. A user management system with signup/login, per-user streaks, and an admin for managing the website.
+3. After login, multiple courses by topic and level instead of a single Learn page; they asked for deep research into quantum computing at all levels first.
+4. Recommendations and a log of everything done.
+
+## Starting state
+
+- React 19 + TypeScript + Vite SPA with a local state-vector quantum simulator.
+- Pages: Home/Learn, Bloch sphere, circuit lab, entanglement, algorithms, challenges, noise/error demo, progress, glossary/tutor, settings.
+- Progress was in `localStorage` only; no accounts, no server, no course catalog, no admin.
+- Hindi existed only for navigation/brand labels; most UI and content was English.
+- Build/typecheck/tests were green before this expansion.
+
+## Phase 1 — Inventory and contract
+
+- Read the app shell, routing, progress storage, i18n dictionary, simulator, and build/test setup.
+- Confirmed the baseline: 17 tests at the start of the prior phase (12 simulator + 5 progress/challenges) and a clean production build.
+- Identified the existing i18n shape (`TRANSLATIONS` + `EXTRA_TRANSLATIONS` merged by `t`) and the gap: missing keys fell back to English silently, which is why only some labels changed.
+- Decided the contract:
+  - Public catalog and course detail.
+  - Signup/login/session/language.
+  - Enrollments, progress, streaks, lesson completion.
+  - Admin stats/users/courses/lessons/enrollments/audit/site.
+  - Guest mode remains usable for the legacy tools.
+- Created `docs/ARCHITECTURE.md`, `docs/DECISIONS.md`, and `docs/PROGRESS.md` during/after implementation (see final docs).
+
+## Phase 2 — Research (deep, as requested)
+
+- Searched and compared IBM Quantum Learning courses/paths, the Qiskit textbook, Nielsen & Chuang, Black Opal/Q-CTRL, IQM Academy, The Quantum Register, QPU137, and an interactive Qiskit textbook study.
+- Extracted the common spine: linear algebra/qubit → measurement/gates/circuits → entanglement → algorithms → noise/error correction → fault tolerance/applications.
+- Wrote `docs/quantum-curriculum.md` with level definitions, checklists, a six-course/29-lesson map, five learning paths, assessment/capstone ideas, sources, and limitations.
+- The research made the app's coverage explicit: strong beginner/intermediate conceptual coverage; thin coverage of density matrices, Bernstein-Vazirani/Simon/counting, full Shor, stabilizer/CSS/surface-code depth, fault-tolerance thresholds, magic states, resource estimation, and a runnable Qiskit lab.
+
+## Phase 3 — Data model and backend
+
+- Schema in `server/db.js`: `users`, `sessions`, `courses`, `modules`, `lessons`, `enrollments`, `user_progress`, `user_stats`, `admin_audit_log`, `site_settings`.
+- `server/app.js`: Express app with JSON body parsing, security headers, rate limiting, seeding, and all API routes.
+- Auth: bcrypt cost 12, random 32-byte session tokens, SHA-256 token hashes, httpOnly/SameSite=Lax cookies, 30-day expiry, active-status check, last-active-admin guard.
+- Progress/streaks: server-side `user_progress` and `user_stats`; IST date logic; same-day idempotent; one-day gap increments; larger gap resets to 1; longest streak monotonic.
+- Course completion: requires enrollment, marks the lesson, awards the lesson XP, creates the `first-spin` badge, and marks the enrollment completed when all published lessons are done.
+- Admin: stats, users, enrollments, courses, lessons, audit, site announcement; audit logging; progress reset; deactivation.
+- Security fixes made during this pass:
+  - Deactivated users now get 401 on existing sessions (`is_active = 1` in the session join).
+  - The last active admin cannot be demoted/deactivated.
+  - Progress writes dedupe IDs and clamp XP.
+- Seed: `server/curriculum.json` creates 6 courses / 29 lessons when the courses table is empty. The DB is generated and gitignored (`server/data/`).
+
+## Phase 4 — Auth, courses, and admin UI
+
+- `AuthView`: signup/login tabs, validation, friendly errors, password/name/email checks, session handoff.
+- `CoursesView`: catalog cards, level filters, search, enrollment, course detail, module/lesson list, lesson reader, exercise, lab link, mark-complete, enrollment/progress counts, empty/error states.
+- `AdminView`: overview stats, users table with actions, enrollments, audit, site settings, course CRUD and lesson CRUD, last-admin guard, confirmation dialogs.
+- `App.tsx`: session restoration, auth loading/guest fallback, route/hash sync, header profile/toggles, protected admin guard, course enrollment flow, completion handling, logout.
+- Login/signup now lands on the Courses page by default, so a new user starts with course selection rather than the legacy home.
+
+## Phase 5 — i18n expansion
+
+- Added Hindi entries for the new auth/courses/admin surfaces.
+- Added Hindi entries and interpolation support (`t(lang, key, vars)`) for:
+  - Home: up-next label, browse/open-jump actions, streak pluralization, XP-until-level, skill-tree link, active-lesson count, tool labels/descriptions, recommended CTAs.
+  - Settings: preferences title, theme/language/motion/reset labels and hints, confirmation copy, active/inactive states.
+  - Progress: journey title, skill-tree title/hint, unlocked/XP-required/node labels, badge counts/stories, Hindi skill-tree node and badge text.
+  - Admin: `actionsCol`, `draft`, level options in the course form.
+- Added Hindi fields (`titleHi`/`descHi` for skill nodes, `nameHi`/`descHi` for badges, `titleHi` for level titles) in `src/data/progress.ts`.
+- Wired `ProgressView` to accept `lang` and render the new Hindi content; wired the sidebar/Home level title to `titleHi` in Hindi.
+- Fixed a stale auth error that stayed visible when switching between signup/login (`AuthView` now clears the error when the mode changes).
+- Added `courses` translation keys (the tab label was previously falling back to the English key).
+
+## Phase 6 — Tests and verification
+
+- Added a regression test: a deactivated learner's already-issued session is rejected (401).
+- Full API suite: signup validation/login/admin protection, catalog levels, enrollment/lesson completion/enforcement, admin CRUD/site text, progress sanitization, deactivated-session rejection.
+- Latest full run: **27 tests passed** (4 files: 6 progress + 2 challenges + 13 simulator + 6 API).
+- Production build: `tsc -b && vite build` passed; 2064 modules transformed; output chunk sizes reported by Vite.
+- Browser E2E (live dev server):
+  - Fresh signup → redirected to Courses.
+  - Enrolled in **Gates & Quantum Circuits**; opened the first lesson; **Mark lesson complete** → **Completed**, 1/4 lessons.
+  - Switched the header to Hindi → nav, course labels, completion state, progress page, and settings all rendered in Hindi; lesson body/exercise remained English (content boundary).
+  - Progress page in Hindi: "आपकी क्वांटम यात्रा", "स्तर 1 • उत्सुक स्प्राउट", Hindi skill-tree nodes/badges, XP/streak/badge counts.
+  - Settings in Hindi: "अध्ययन प्राथमिकताएँ", theme/language/motion/reset controls.
+  - Admin login as `admin@cutequbit.local` → Admin console in Hindi: Overview, Users, Courses tabs; users table columns/actions; course list and level filters.
+  - Post-login route verified: a new signup goes to `#/courses`, not Home.
+- The E2E used a temporary test account (`e2e.latest...@example.com`) and the existing local DB; the DB is gitignored.
+
+## Phase 7 — Docs and logging
+
+- `README.md` updated for the current product: accounts, courses, admin, API, setup, tests, known limits. (See the final README.)
+- `docs/quantum-curriculum.md` — the deep research/learning map.
+- `docs/ARCHITECTURE.md` — containers, data model, API surface, security, progress/streaks, deployment, limits.
+- `docs/DECISIONS.md` — context → choice → consequence for the major product/engineering decisions.
+- `docs/PROGRESS.md` — acceptance-criteria checklist, engineering checklist, known gaps, verification commands.
+- `docs/ACTIVITY_LOG.md` — this log.
+- `docs/PROJECT_LOG.md` — the original running log; updated with the final summary and a pointer to the activity log.
+
+## Phase 8 — Final cleanup and commit
+
+- Cleaned indentation/duplicate i18n keys introduced during the expansion; confirmed `tsc --noEmit` passes.
+- Re-ran the full test suite and production build after the final i18n/security edits.
+- Added `server/data/` to `.gitignore` so generated DBs are not committed.
+- Committed the work in logical commits: backend/account/course foundation, UI/i18n/admin, docs/research, and final fixes.
+- Remaining known gaps: full content translation, committed Playwright E2E, email verification/reset, prerequisites/quizzes, Postgres/multi-instance deployment, and a Qiskit code-lab mode.
+
+## Verification snapshot
+
+- `npm test` → 27 passed.
+- `npm run typecheck` → clean.
+- `npm run build` → passed (Vite build successful).
+- Browser E2E → signup/login, enroll, lesson complete, Hindi UI, progress, admin users/courses.
+- Docs: `README.md`, `docs/ARCHITECTURE.md`, `docs/DECISIONS.md`, `docs/PROGRESS.md`, `docs/quantum-curriculum.md`, `docs/ACTIVITY_LOG.md`, `docs/PROJECT_LOG.md`.
+
+## How to keep this log current
+
+Append a new dated entry when a phase completes: what changed, what was verified (command + result), and what is intentionally deferred. Do not delete earlier entries; mark corrections as amendments. For future sessions, start with `npm test`, `npm run typecheck`, `npm run build`, and the E2E smoke, then update this file before committing.

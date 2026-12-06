@@ -2,116 +2,208 @@
 
 > **Quantum computing, made friendly.**
 
-**Cute Qubit** is an interactive, beginner-first quantum computing learning platform built with React, TypeScript, Tailwind CSS, Three.js, GSAP, and Framer Motion. It pairs a calm **Sage** study dashboard with dark **Circuit Glow** quantum canvases, guided by **Qubi**—an SVG qubit mascot whose expression reacts live to the quantum state.
+Cute Qubit is an interactive quantum learning platform with a calm Sage study dashboard, dark Circuit Glow canvases, and a live qubit mascot. It combines a local quantum simulator with a real account layer: sign up, choose from multiple courses by topic and level, enroll, complete lessons, build a streak, and let an admin manage users, courses, enrollments, and site content.
 
-All quantum calculations run locally in the browser using a real client-side state-vector quantum simulator—no backend or external quantum hardware account required.
-
----
-
-## Features
-
-1. **Landing Hero & Cursor-Following Mini Bloch Sphere** (`src/components/LandingHero.tsx`)
-   - Dark circuit-board hero featuring Qubi floating above glowing amber traces and a live mini Three.js Bloch sphere that tracks the cursor.
-2. **Interactive 3D Bloch Sphere** (`src/components/BlochSphere.tsx`)
-   - Built with Three.js: drag directly to set the qubit state (or switch to Orbit View), press `X`, `Y`, `Z`, `H`, `S`, or `T` gates for smooth animated rotation, inspect live $\theta$, $\phi$, and $|\psi\rangle = \alpha|0\rangle + \beta|1\rangle$, and watch Qubi react (`sleepy` for $|0\rangle$, `awake` for $|1\rangle$, `superposition` in between).
-3. **Drag-and-Drop Quantum Circuit Builder** (`src/components/CircuitCanvas.tsx`, `src/components/GateTile.tsx`)
-   - 1–4 qubit wires with draggable/clickable gates (`H`, `X`, `Y`, `Z`, `S`, `T`, `RX`, `RY`, `RZ`, `CNOT`, `CZ`, `SWAP`, `MEASURE`), gate rearranging/deletion, **Run**, **Reset**, and a **Step Through** mode highlighting each gate and its intermediate state.
-4. **Live Probabilities & Phase Color Wheel** (`src/components/ProbabilityChart.tsx`)
-   - Animated measurement histogram, complex amplitude table with HSL phase wheels, and a toggle between **Ideal probabilities** and **Run N shots** (20–2000 shots slider) to demonstrate quantum randomness.
-5. **Scroll-Driven Concept Stories** (`src/components/ScrollLessons.tsx`)
-   - GSAP `ScrollTrigger` stories for **Superposition**, **Entanglement**, **Interference**, and **Measurement**, each ending with an interactive mini-task and Qubi recap.
-6. **Entanglement Playground** (`src/components/EntanglementPlayground.tsx`)
-   - One-click Bell pair builder, independent **Measure Qubit A** and **Measure Qubit B** controls with projective state collapse, repeated-trial correlation tally (`00`/`11` vs `01`/`10`), and **"Break It"** experiments.
-7. **Quantum Algorithm Walkthroughs** (`src/components/AlgorithmsView.tsx`)
-   - Step-by-step visualizers for **Grover's Search** (real amplitude amplification bar chart), **Deutsch-Jozsa** (Constant vs. Balanced oracle), and **Shor's Algorithm** (conceptual period finding), each with a **See it as a circuit** button that loads into Circuit Lab.
-8. **Quizzes & Circuit Puzzles** (`src/components/ChallengesView.tsx`, `src/data/challenges.ts`)
-   - Instant-feedback multiple-choice quizzes and circuit puzzle levels with hints, par gate targets, 1–3 star ratings, and replay.
-9. **Progress, Skill Tree & Gamification** (`src/components/ProgressView.tsx`, `src/data/progress.ts`)
-   - XP, learner levels, daily streaks, unlockable badges, and a 6-node skill tree persisted safely in `localStorage`.
-10. **Noise & Error Correction Simulator** (`src/components/NoiseSimulator.tsx`)
-    - Depolarizing noise slider (0–40% per gate) comparing Ideal vs. Noisy histograms side by side, plus an interactive **3-qubit repetition code** demo.
-11. **Glossary, AI Tutor & Qiskit Export** (`src/components/GlossaryTutorView.tsx`, `src/components/TermTooltip.tsx`, `src/data/glossary.ts`)
-    - Site-wide hover tooltips on quantum terms, searchable glossary, a circuit-aware plain-language Qubi Tutor chat panel, and live copyable **Export to Qiskit** Python code generation.
-12. **Accessibility & Localization** (`src/data/i18n.ts`, `src/components/SettingsView.tsx`)
-    - Sage / Dark site theme toggle, `English / हिंदी` interface toggle, `prefers-reduced-motion` support, keyboard navigation, and ARIA labels.
+The new course/account layer uses an Express + SQLite API; the original interactive lessons (Bloch sphere, circuit builder, entanglement, algorithms, noise/error-correction demos, quizzes, and the Qiskit export) remain available as guest or signed-in experiences.
 
 ---
 
-## Tech Stack
+## What you can do
 
-- **Frontend:** React 19, TypeScript, Vite
-- **Styling:** Tailwind CSS v4 (`@tailwindcss/vite`)
-- **3D & Animation:** Three.js, GSAP (`ScrollTrigger`), Framer Motion
-- **Icons:** Lucide React
-- **Testing:** Vitest
+### Learn in multiple courses
+- **Six published courses, 29 lessons**, across beginner, intermediate, and advanced:
+  - **Quantum Foundations** — qubits, measurement, superposition, phase, interference.
+  - **Gates & Quantum Circuits** — Pauli/phase gates, rotations, CNOT/CZ/SWAP, measurement and circuit order.
+  - **Entanglement & Communication** — Bell states, Bell tests, teleportation, QKD basics, no-cloning.
+  - **Quantum Algorithms** — Deutsch-Jozsa, Grover, oracles, QFT, Shor, what quantum algorithms can/cannot do.
+  - **Error Correction & Hardware** — decoherence, Pauli noise, repetition codes, stabilizers/surface codes, platforms, calibration/control.
+  - **Quantum Chemistry & Materials** — molecular Hamiltonians, fermion-to-qubit mappings, VQE, materials simulation, QML caveats.
+- Filter by level, search by title/topic/description, enroll, open a lesson, read the summary/body/exercise, open a linked lab, and mark the lesson complete.
+- Course completion is tracked per enrollment; all published lessons completed marks the enrollment completed and awards the lesson XP.
+
+### Keep a real account and streak
+- Sign up / log in / log out with bcrypt-hashed passwords and httpOnly, SameSite session cookies.
+- Per-user XP, completed lessons/quizzes/puzzle stars, badges, and current/longest streaks.
+- Streaks update on login, page visits, and course/lesson completion using the India Standard Calendar date; same-day activity is idempotent.
+- Choose English or Hindi; the choice is saved to the account (and in localStorage for guests).
+- Login/signup lands on the Courses page so you can pick a course immediately.
+
+### Manage the site as an admin
+- Admin console with overview stats, users, enrollments, audit log, site settings, and course/lesson management.
+- Admin actions: rename users, promote/demote, activate/deactivate, reset learner progress, create/edit/publish/unpublish/delete courses and lessons, and update the announcement.
+- The last active admin cannot be demoted/deactivated; deactivating a user invalidates their existing sessions.
+- Admin mutations are written to an audit log.
+
+### Explore the original interactive lab
+- **Bloch Sphere** — drag to set a qubit state; apply gates; inspect θ/φ and the state vector.
+- **Circuit Lab** — 1–4 qubits, draggable gates, run/reset/step-through, probabilities and phase wheel.
+- **Entanglement Playground** — Bell pair, measure A/B, correlation tally, scramble-basis experiment.
+- **Algorithm Walkthroughs** — Grover amplitude amplification, Deutsch-Jozsa, Shor/period finding, with “see it as a circuit”.
+- **Challenges** — quizzes and circuit puzzles with hints and star ratings.
+- **Noise & Error Correction** — Pauli noise and a 3-qubit repetition-code demo.
+- **Glossary & Qubi Tutor** — searchable plain-language glossary, circuit-aware tutor, live Qiskit export.
+- **Scroll Lessons** — superposition, entanglement, interference, and measurement stories with mini-tasks.
+
+### Hindi interface
+- The app shell, navigation, auth, courses/admin, home, settings, and progress surfaces are translated to Hindi; skill-tree nodes, badges, and level names have Hindi text.
+- Authored lesson bodies/exercises and some legacy tool explanations remain English. This is a content-translation boundary, not a rendering failure — the Settings page says so explicitly.
+- Translation is dictionary-based with `{name}` interpolation; a new Hindi content workflow can add `hi` fields per lesson without changing the API.
 
 ---
 
-## Quantum Simulator (`src/quantum/simulator.ts`)
+## Tech stack
 
-The client-side state-vector engine implements:
-- Complex number operations and Kronecker tensor products
-- Exact matrix evolution for single-qubit gates (`H`, `X`, `Y`, `Z`, `S`, `T`, `RX`, `RY`, `RZ`) and two-qubit gates (`CNOT`, `CZ`, `SWAP`)
-- Step-by-step circuit snapshots (`stepThroughCircuit`)
-- Single-qubit projective collapse (`collapseSingleQubit`) and multi-shot sampling (`sampleShots`)
-- Monte Carlo depolarizing noise (`simulateNoisyShots`) and 3-qubit bit-flip repetition code simulation (`simulateRepetitionCode`)
-- Grover iteration amplitude evolution (`getGroverIterations`)
-- Live Qiskit Python code generation (`exportToQiskit`)
+- **Frontend:** React 19, TypeScript, Vite, Tailwind CSS v4, Three.js, GSAP, Framer Motion, Lucide React.
+- **Backend:** Node.js 20.19+, Express 4, `node:sqlite` (SQLite), bcryptjs.
+- **Testing:** Vitest, Supertest.
+- **Build:** `tsc -b` + Vite production build.
 
----
-
-## Project Structure
+## Project structure
 
 ```text
 src/
 ├── components/
-│   ├── AlgorithmsView.tsx
+│   ├── AdminView.tsx          # admin console (overview/users/courses/enrollments/audit/site)
+│   ├── AuthView.tsx           # signup/login
+│   ├── CoursesView.tsx        # catalog, enrollment, lesson player
+│   ├── HomeDashboard.tsx      # study dashboard
+│   ├── ProgressView.tsx       # skill tree, badges, journey
+│   ├── SettingsView.tsx       # theme, language, motion, reset
 │   ├── BlochSphere.tsx
-│   ├── ChallengesView.tsx
 │   ├── CircuitCanvas.tsx
 │   ├── EntanglementPlayground.tsx
-│   ├── GateTile.tsx
-│   ├── GlossaryTutorView.tsx
-│   ├── HomeDashboard.tsx
-│   ├── LandingHero.tsx
-│   ├── LessonCard.tsx
+│   ├── AlgorithmsView.tsx
+│   ├── ChallengesView.tsx
 │   ├── NoiseSimulator.tsx
-│   ├── ProbabilityChart.tsx
-│   ├── ProgressBar.tsx
-│   ├── ProgressView.tsx
-│   ├── QubiMascot.tsx
+│   ├── GlossaryTutorView.tsx
 │   ├── ScrollLessons.tsx
-│   ├── SettingsView.tsx
-│   └── TermTooltip.tsx
+│   └── ... shared UI
 ├── data/
+│   ├── i18n.ts           # English/Hindi dictionaries + interpolation
+│   ├── progress.ts       # guest progress schema, levels, skill tree, badges
 │   ├── challenges.ts
-│   ├── glossary.ts
-│   ├── i18n.ts
-│   └── progress.ts
-├── quantum/
-│   ├── simulator.ts
-│   └── simulator.test.ts
-├── App.tsx
-├── index.css
-└── main.tsx
+│   └── glossary.ts
+├── quantum/simulator.ts  # client-side state-vector engine
+├── lib/api.ts            # typed /api client
+├── App.tsx               # shell, routing, session, auth/admin guards
+├── main.tsx
+└── index.css
+server/
+├── app.js            # Express API + auth + admin + course/progress routes
+├── db.js             # SQLite schema, seeding helpers, IST date
+├── curriculum.json   # 6 courses / 29 lessons seed content
+├── index.js          # API entrypoint
+├── data/app.db       # generated local database (gitignored)
+└── app.test.js       # Supertest API suite
+docs/
+├── ACTIVITY_LOG.md       # chronological work log
+├── ARCHITECTURE.md       # architecture/data model/API/deployment
+├── DECISIONS.md          # context → choice → consequence
+├── PROGRESS.md           # acceptance checklist and known gaps
+├── PROJECT_LOG.md        # original running log
+└── quantum-curriculum.md # deep research / level-by-level map
+public/                   # favicon, social image, etc.
 ```
 
----
-
-## Getting Started
+## Getting started
 
 ### Prerequisites
-- Node.js 18+ and npm
+- Node.js **20.19+** and npm.
 
-### Install & Run Locally
+### Install
 ```bash
 npm install
+```
+
+### Run the API and the client (two terminals)
+```bash
+# Terminal 1 — API on http://127.0.0.1:3001
+npm run server
+
+# Terminal 2 — Vite client on http://localhost:5173
 npm run dev
 ```
-Open the local URL printed by Vite (typically `http://localhost:5173`).
+The Vite dev server proxies `/api` to `127.0.0.1:3001`. For a production build, run `npm run build` and serve `dist/` while the API runs (or reverse-proxy `/api` to the API).
 
-### Run Tests & Production Build
+### First account
+On first run the API seeds an admin:
+- Default local admin: `admin@cutequbit.local` / `Admin123!` (unless you set `ADMIN_EMAIL` / `ADMIN_PASSWORD`).
+- In production, set both variables. If `ADMIN_PASSWORD` is absent and `NODE_ENV=production`, a random password is generated and printed to the API console; change it immediately.
+- The database is created/seeded at `server/data/app.db` on first run. Delete it (or set `DATABASE_PATH`) to reseed.
+
+### Scripts
+```bash
+npm run dev          # Vite client (5173)
+npm run server       # API (3001)
+npm run dev:server   # API with --watch
+npm run build        # typecheck + production build
+npm run preview      # serve the production build (proxies /api to 3001)
+npm run typecheck    # tsc --noEmit
+npm test             # Vitest + Supertest API suite
+npm run check        # typecheck + tests
+```
+
+### Environment
+- `PORT` — API port (default 3001).
+- `DATABASE_PATH` — SQLite file path (default `server/data/app.db`).
+- `ADMIN_EMAIL`, `ADMIN_PASSWORD` — admin bootstrap.
+- `NODE_ENV=production` — enables secure cookies and the random-admin fallback if no password is set.
+
+## API overview
+
+All endpoints are under `/api`.
+
+| Area | Endpoints |
+|---|---|
+| Public | `GET /health`, `GET /site`, `GET /catalog`, `GET /courses/:id` |
+| Auth | `POST /auth/signup`, `POST /auth/login`, `POST /auth/logout`, `GET /auth/me`, `PATCH /auth/language` |
+| Learner | `GET/POST /enrollments`, `DELETE /enrollments/:id`, `GET/PUT /progress`, `POST /progress/visit`, `POST /lessons/:id/complete` |
+| Admin | `GET /admin/stats`, `GET/PATCH /admin/users/:id`, `DELETE /admin/users/:id/progress`, `GET /admin/enrollments`, `GET/POST/PUT/DELETE /admin/courses`, `GET/POST/PUT/DELETE /admin/lessons`, `GET/PUT /admin/site`, `GET /admin/audit` |
+
+The API returns JSON. Auth cookies are httpOnly; the browser client uses `credentials: 'include'`. Admin endpoints require an active admin session and are server-enforced.
+
+## Data model (short)
+
+`users` → `sessions`; `users` ↔ `courses` through `enrollments`; `courses` → `modules` → `lessons`; `users` have `user_progress` and `user_stats`; `admin_audit_log` records admin actions; `site_settings` stores the announcement. Full details and constraints are in `docs/ARCHITECTURE.md`.
+
+## Tests and verification
+
 ```bash
 npm test
+npm run typecheck
 npm run build
 ```
+
+The current suite covers progress sanitization, challenge data, the quantum simulator, and the API: signup validation/login/admin protection, catalog levels, enrollment/lesson completion/enforcement, admin CRUD/site text, progress sanitization, and deactivated-session rejection. The latest recorded run is **27 tests passed**.
+
+A browser smoke covered signup → Courses → enroll → lesson complete → Hindi Progress/Settings → admin Users/Courses. That smoke is not a committed Playwright suite; see `docs/PROGRESS.md` for the remaining E2E work.
+
+## Localization
+
+- `src/data/i18n.ts` holds the dictionaries; `t(lang, key, vars?)` returns the Hindi value, falls back to English, and supports `{name}` interpolation.
+- `ProgressView`, `HomeDashboard`, `SettingsView`, `AuthView`, `CoursesView`, and `AdminView` use the dictionary. Skill nodes, badges, and level titles have explicit Hindi fields in `src/data/progress.ts`.
+- **Content boundary:** lesson text and exercises are authored English content. The UI chrome is translated. The Settings page and this README say so. Full content translation would be a per-lesson `hi` content pass, not a code flag.
+
+## Deployment notes
+
+- The API is a Node process; the client is a static Vite build. Serve both behind HTTPS (or run them on one host with `/api` reverse-proxied).
+- Use a managed Postgres/MySQL for multi-instance production; SQLite is single-file/single-writer. Make rate limiting and sessions shared if you run more than one API instance.
+- Set `ADMIN_EMAIL`/`ADMIN_PASSWORD`, use HTTPS so `secure` cookies work, and back up the database.
+- `vercel.json` contains CSP/security headers for the static build; it does not run the Express API, so use a host that can run both the API and static files (or deploy the API separately and point the client at it).
+- `server/data/app.db` is generated and gitignored; do not commit it. Seeding creates the admin and curriculum only when the courses table is empty.
+
+## Documentation
+
+- [Architecture](docs/ARCHITECTURE.md) — containers, data model, API, security, progress/streaks, deployment.
+- [Decision record](docs/DECISIONS.md) — why the app is built the way it is.
+- [Progress checklist](docs/PROGRESS.md) — acceptance criteria, engineering checklist, known gaps.
+- [Quantum curriculum research](docs/quantum-curriculum.md) — beginner/intermediate/advanced map, learning paths, sources.
+- [Activity log](docs/ACTIVITY_LOG.md) — what was done and verified, phase by phase.
+
+## Known limits
+
+- Full lesson/exercise content is not yet translated to Hindi; the app chrome is.
+- No email verification/password reset, per-course prerequisites, auto-graded quizzes, or a committed Playwright suite.
+- SQLite is for a single instance; rate limiting/sessions are in-process.
+- The custom simulator is educational, not a replacement for a real quantum simulator/hardware backend.
+- The Qiskit export is a bridge, not a full transpiler/workflow.
