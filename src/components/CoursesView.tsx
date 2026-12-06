@@ -14,6 +14,7 @@ import { api, type CourseDetail, type CourseSummary, type Enrollment, type Lesso
 import type { UserProgress } from '../data/progress';
 import type { Language } from '../data/i18n';
 import { t } from '../data/i18n';
+import { courseText, lessonText, moduleText } from '../data/contentHi';
 import type { PageId } from './HomeDashboard';
 
 interface CoursesViewProps {
@@ -102,10 +103,11 @@ export const CoursesView: React.FC<CoursesViewProps> = ({
       .filter((course) => levelFilter === 'all' || course.level === levelFilter)
       .filter((course) => {
         if (!q) return true;
-        return `${course.title} ${course.description} ${course.topic}`.toLowerCase().includes(q);
+        const text = courseText(course, lang);
+        return `${text.title} ${text.description} ${text.topic}`.toLowerCase().includes(q);
       })
       .sort((a, b) => LEVEL_ORDER[a.level] - LEVEL_ORDER[b.level] || a.title.localeCompare(b.title));
-  }, [catalog, levelFilter, query]);
+  }, [catalog, levelFilter, query, lang]);
 
   const selectedModule = detail?.modules.find((module) =>
     module.lessons.some((lesson) => lesson.id === selectedLessonId),
@@ -172,11 +174,11 @@ export const CoursesView: React.FC<CoursesViewProps> = ({
                     <span className="px-2.5 py-1 rounded-full bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30 dark:border-amber-400/30">
                       {t(lang, `level${detail.course.level[0].toUpperCase()}${detail.course.level.slice(1)}`)}
                     </span>
-                    <span className="opacity-70">{detail.course.topic}</span>
+                    <span className="opacity-70">{courseText(detail.course, lang).topic}</span>
                     <span className="opacity-70">{completedCount}/{totalCount} {t(lang, 'lessons')}</span>
                   </div>
-                  <h2 className="text-2xl sm:text-3xl font-black">{detail.course.title}</h2>
-                  <p className="text-sm opacity-80 max-w-3xl leading-relaxed">{detail.course.description}</p>
+                  <h2 className="text-2xl sm:text-3xl font-black">{courseText(detail.course, lang).title}</h2>
+                  <p className="text-sm opacity-80 max-w-3xl leading-relaxed">{courseText(detail.course, lang).description}</p>
                 </div>
                 <div className="flex flex-col items-end gap-2">
                   {selectedEnrollment ? (
@@ -211,7 +213,7 @@ export const CoursesView: React.FC<CoursesViewProps> = ({
                   {detail.modules.map((module) => (
                     <div key={module.id} className="mb-4">
                       <div className="text-[11px] font-bold uppercase tracking-wider opacity-60 mb-1.5">
-                        {module.title} ({module.lessonCount})
+                        {moduleText(module, lang)} ({module.lessonCount})
                       </div>
                       <div className="space-y-1">
                         {module.lessons.map((lesson) => {
@@ -228,7 +230,7 @@ export const CoursesView: React.FC<CoursesViewProps> = ({
                             >
                               {done ? <CheckCircle2 size={14} className="mt-0.5 shrink-0 text-emerald-400" /> : <PlayCircle size={14} className="mt-0.5 shrink-0 opacity-60" />}
                               <span className="min-w-0">
-                                <span className="block leading-snug">{lesson.title}</span>
+                                <span className="block leading-snug">{lessonText(lesson, lang).title}</span>
                                 <span className="block opacity-60 text-[11px]">{lesson.xp} XP</span>
                               </span>
                             </button>
@@ -261,7 +263,7 @@ export const CoursesView: React.FC<CoursesViewProps> = ({
                         <div className="text-[11px] font-bold uppercase tracking-wider opacity-60 mb-1">
                           {t(lang, 'lesson')} • {selectedLesson.xp} XP
                         </div>
-                        <h3 className="text-xl font-black">{selectedLesson.title}</h3>
+                        <h3 className="text-xl font-black">{lessonText(selectedLesson, lang).title}</h3>
                       </div>
                       {progress.completedLessons.includes(selectedLesson.id) ? (
                         <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/15 border border-emerald-400/30 px-3 py-1.5 text-xs font-bold text-emerald-200">
@@ -279,9 +281,9 @@ export const CoursesView: React.FC<CoursesViewProps> = ({
                       )}
                     </div>
 
-                    <p className="text-sm leading-relaxed opacity-90">{selectedLesson.summary}</p>
+                    <p className="text-sm leading-relaxed opacity-90">{lessonText(selectedLesson, lang).summary}</p>
                     <div className="prose prose-invert max-w-none text-sm leading-7 whitespace-pre-line">
-                      {selectedLesson.body}
+                      {lessonText(selectedLesson, lang).body}
                     </div>
 
                     {selectedLesson.exercise && (
@@ -289,7 +291,7 @@ export const CoursesView: React.FC<CoursesViewProps> = ({
                         <div className="flex items-center gap-2 text-xs font-black uppercase tracking-wider text-amber-200 mb-1.5">
                           <Sparkles size={14} /> {t(lang, 'exercise')}
                         </div>
-                        <p className="text-sm leading-6">{selectedLesson.exercise}</p>
+                        <p className="text-sm leading-6">{lessonText(selectedLesson, lang).exercise}</p>
                       </div>
                     )}
 
@@ -384,6 +386,7 @@ export const CoursesView: React.FC<CoursesViewProps> = ({
           {filtered.map((course) => {
             const enrolled = enrolledIds.has(course.id);
             const enrollment = enrollments.find((e) => e.courseId === course.id && e.status !== 'dropped');
+            const details = courseText(course, lang);
             return (
               <article key={course.id} className="sage-card p-5 flex flex-col gap-3 hover:-translate-y-0.5 transition">
                 <div className="flex items-start justify-between gap-3">
@@ -393,10 +396,10 @@ export const CoursesView: React.FC<CoursesViewProps> = ({
                   </span>
                 </div>
                 <div className="space-y-1">
-                  <h3 className="text-lg font-black leading-snug">{course.title}</h3>
-                  <p className="text-xs opacity-70">{course.topic}</p>
+                  <h3 className="text-lg font-black leading-snug">{details.title}</h3>
+                  <p className="text-xs opacity-70">{details.topic}</p>
                 </div>
-                <p className="text-xs leading-5 opacity-80 flex-1">{course.description}</p>
+                <p className="text-xs leading-5 opacity-80 flex-1">{details.description}</p>
                 <div className="flex flex-wrap items-center gap-2 text-[11px] opacity-70">
                   <span>{course.totalLessons} {t(lang, 'lessons')}</span>
                   <span>•</span>
