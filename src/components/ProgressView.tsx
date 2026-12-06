@@ -1,40 +1,52 @@
 import React from 'react';
 import { Flame, Lock, Sparkles, Trophy, Unlock } from 'lucide-react';
 import { BADGES, getLevelInfo, SKILL_TREE, type UserProgress } from '../data/progress';
+import { t, type Language } from '../data/i18n';
 import { ProgressBar } from './ProgressBar';
 import { QubiMascot } from './QubiMascot';
 
 interface ProgressViewProps {
+  lang: Language;
   progress: UserProgress;
 }
 
-export const ProgressView: React.FC<ProgressViewProps> = ({ progress }) => {
+export const ProgressView: React.FC<ProgressViewProps> = ({ lang, progress }) => {
   const lvl = getLevelInfo(progress.xp);
+  const levelTitle = lang === 'hi' ? lvl.titleHi : lvl.title;
 
   return (
     <div className="space-y-6">
       {/* Summary Header */}
       <div className="sage-card p-6 grid md:grid-cols-12 gap-5 items-center">
         <div className="md:col-span-7 space-y-3">
-          <span className="inline-block px-3 py-1 rounded-full text-xs font-bold tint-butter text-[#1E2A26]">
-            Level {lvl.level} • {lvl.title}
-          </span>
-          <h2 className="text-2xl font-black">Your Quantum Journey</h2>
-          <ProgressBar
-            value={(lvl.intoLevel / lvl.levelSpan) * 100}
-            label={`${progress.xp} Total XP (${lvl.levelSpan - lvl.intoLevel} XP to Level ${lvl.level + 1})`}
-          />
-          <div className="flex flex-wrap gap-4 pt-1 text-xs font-bold">
-            <span className="inline-flex items-center gap-1.5">
-              <Flame size={15} className="text-amber-500" /> {progress.streakDays}-day streak
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              <Trophy size={15} className="text-[#1F5A4A]" /> {progress.unlockedBadges.length}/{BADGES.length} badges
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              <Sparkles size={15} className="text-violet-500" /> {progress.completedLessons.length}/4 stories done
-            </span>
-          </div>
+          <span className="inline-block px-3 py-1 rounded-full text-xs font-bold tint-butter text-[#1E2A26] dark:text-slate-100">
+                      {t(lang, 'level')} {lvl.level} • {levelTitle}
+                    </span>
+                    <h2 className="text-2xl font-black">{t(lang, 'progressTitle')}</h2>
+                    <ProgressBar
+                      value={(lvl.intoLevel / lvl.levelSpan) * 100}
+                      label={t(lang, 'xpTotal', {
+                        xp: progress.xp,
+                        remaining: lvl.levelSpan - lvl.intoLevel,
+                        level: lvl.level + 1,
+                      })}
+                    />
+                    <div className="flex flex-wrap gap-4 pt-1 text-xs font-bold">
+                      <span className="inline-flex items-center gap-1.5">
+                        <Flame size={15} className="text-amber-500" /> {progress.streakDays} {progress.streakDays === 1 ? t(lang, 'streakDay') : t(lang, 'streakDays')}
+                      </span>
+                      <span className="inline-flex items-center gap-1.5">
+                        <Trophy size={15} className="text-[#1F5A4A]" /> {t(lang, 'streakBadge', {
+                          unlocked: progress.unlockedBadges.length,
+                          total: BADGES.length,
+                        })}
+                      </span>
+                      <span className="inline-flex items-center gap-1.5">
+                        <Sparkles size={15} className="text-violet-500" /> {t(lang, 'storiesDone', {
+                          done: progress.completedLessons.length,
+                        })}
+                      </span>
+                    </div>
         </div>
 
         <div className="md:col-span-5 flex justify-center">
@@ -49,10 +61,10 @@ export const ProgressView: React.FC<ProgressViewProps> = ({ progress }) => {
 
       {/* Skill Tree Map */}
       <div className="sage-card p-6">
-        <h3 className="text-lg font-extrabold mb-1">Skill Tree Map</h3>
-        <p className="text-xs opacity-75 mb-4">
-          Earn XP from lessons, Bloch sphere exploration, puzzles, and quizzes to unlock every node.
-        </p>
+        <h3 className="text-lg font-extrabold mb-1">{t(lang, 'skillTreeTitle')}</h3>
+                <p className="text-xs mb-4">
+                  {t(lang, 'skillTreeHint')}
+                </p>
 
         <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
           {SKILL_TREE.map((node, idx) => {
@@ -63,7 +75,7 @@ export const ProgressView: React.FC<ProgressViewProps> = ({ progress }) => {
                 className={`p-4 rounded-2xl border transition flex flex-col justify-between gap-3 ${
                   unlocked
                     ? 'bg-[var(--sage-card-alt)] border-[#1F5A4A]/35'
-                    : 'bg-[var(--sage-card-alt)]/50 border-[var(--sage-border)] opacity-60'
+                    : 'bg-[var(--sage-card-alt)]/50 border-[var(--sage-border)]'
                 }`}
               >
                 <div className="flex items-start justify-between gap-2">
@@ -72,19 +84,19 @@ export const ProgressView: React.FC<ProgressViewProps> = ({ progress }) => {
                   </span>
                   <span
                     className={`inline-flex items-center gap-1 text-[11px] font-bold px-2.5 py-0.5 rounded-full ${
-                      unlocked ? 'bg-[#1F5A4A] text-white' : 'bg-slate-500/20'
+                      unlocked ? 'bg-[#1F5A4A] text-white' : 'bg-slate-200 text-slate-700'
                     }`}
                   >
                     {unlocked ? <Unlock size={11} /> : <Lock size={11} />}
-                    {unlocked ? 'Unlocked' : `${node.xpRequired} XP`}
-                  </span>
-                </div>
+                                        {unlocked ? t(lang, 'unlocked') : t(lang, 'xpRequired', { xp: node.xpRequired })}
+                                      </span>
+                                    </div>
 
-                <div>
-                  <span className="text-[11px] font-bold opacity-60">Node {idx + 1}</span>
-                  <h4 className="font-extrabold text-sm">{node.title}</h4>
-                  <p className="text-xs opacity-80 mt-1">{node.desc}</p>
-                </div>
+                                    <div>
+                                      <span className="text-[11px] font-bold">{t(lang, 'nodeLabel', { number: idx + 1 })}</span>
+                                      <h4 className="font-extrabold text-sm">{lang === 'hi' ? node.titleHi : node.title}</h4>
+                                      <p className="text-xs mt-1">{lang === 'hi' ? node.descHi : node.desc}</p>
+                                    </div>
               </div>
             );
           })}
@@ -93,7 +105,7 @@ export const ProgressView: React.FC<ProgressViewProps> = ({ progress }) => {
 
       {/* Badges */}
       <div className="sage-card p-6">
-        <h3 className="text-lg font-extrabold mb-3">Badges</h3>
+        <h3 className="text-lg font-extrabold mb-3">{t(lang, 'badgesTitle')}</h3>
         <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
           {BADGES.map((b) => {
             const has = progress.unlockedBadges.includes(b.id);
@@ -103,13 +115,13 @@ export const ProgressView: React.FC<ProgressViewProps> = ({ progress }) => {
                 className={`p-3.5 rounded-2xl border flex items-center gap-3 ${
                   has
                     ? 'bg-[var(--sage-card-alt)] border-amber-400/60'
-                    : 'border-[var(--sage-border)] opacity-50 grayscale'
+                    : 'border-[var(--sage-border)] grayscale'
                 }`}
               >
                 <span className="text-2xl">{b.icon}</span>
                 <div>
-                  <div className="text-sm font-extrabold">{b.name}</div>
-                  <div className="text-xs opacity-75">{b.desc}</div>
+                  <div className="text-sm font-extrabold">{lang === 'hi' ? b.nameHi : b.name}</div>
+                                    <div className="text-xs">{lang === 'hi' ? b.descHi : b.desc}</div>
                 </div>
               </div>
             );
