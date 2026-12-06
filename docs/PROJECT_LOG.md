@@ -35,9 +35,10 @@ This file is the running engineering log for the requested updates. Entries are 
 - [13:10 IST] Expanded Hindi for Home/Settings/Progress/Admin, fixed the stale auth error, and added interpolation; `tsc --noEmit` clean.
 - [13:15 IST] Browser E2E: signup → Courses → enroll → lesson complete → Hindi Progress/Settings → admin Users/Courses in Hindi.
 - [13:20 IST] Wrote `docs/quantum-curriculum.md`, `docs/ARCHITECTURE.md`, `docs/DECISIONS.md`, `docs/PROGRESS.md`, and this log's companion `docs/ACTIVITY_LOG.md`.
-- [13:25 IST] Final build/test run and commit; remaining gaps are full content translation, committed Playwright E2E, email verification/reset, prerequisites/quizzes, Postgres/multi-instance deployment, and a Qiskit code-lab mode.
+- [13:25 IST] Final build/test run and commit; remaining gaps are admin-authored content translation, committed Playwright E2E, email verification/reset, prerequisites/quizzes, Postgres/multi-instance deployment, and a Qiskit code-lab mode.
+- [13:30 IST] Added default Hindi lesson content (course/module metadata plus full summaries, bodies, and exercises for all 29 lessons) in `src/data/contentHi.ts`, wired it into `CoursesView`, and added a coverage test. `tsc --noEmit` clean; **28 tests passed**.
 
 **Final status**
-- Feature expansion complete for the requested scope: accounts, streaks, six courses/29 lessons, admin console, and Hindi app chrome.
-- Verified: 27 tests, typecheck, production build, and browser E2E.
+- Feature expansion complete for the requested scope: accounts, streaks, six courses/29 lessons, admin console, Hindi app chrome, and fully Hindi default lesson content.
+- Verified: 28 tests, typecheck, production build, and browser E2E.
 - See `docs/ACTIVITY_LOG.md` for the full chronological record and `docs/quantum-curriculum.md` for the level-by-level research.

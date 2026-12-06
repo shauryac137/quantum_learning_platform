@@ -77,7 +77,7 @@ The user asked for four things:
 
 - Added a regression test: a deactivated learner's already-issued session is rejected (401).
 - Full API suite: signup validation/login/admin protection, catalog levels, enrollment/lesson completion/enforcement, admin CRUD/site text, progress sanitization, deactivated-session rejection.
-- Latest full run: **27 tests passed** (4 files: 6 progress + 2 challenges + 13 simulator + 6 API).
+- Latest full run: **28 tests passed** (5 files: 1 Hindi content coverage + 6 progress + 2 challenges + 13 simulator + 6 API).
 - Production build: `tsc -b && vite build` passed; 2064 modules transformed; output chunk sizes reported by Vite.
 - Browser E2E (live dev server):
   - Fresh signup → redirected to Courses.
@@ -105,11 +105,19 @@ The user asked for four things:
 - Re-ran the full test suite and production build after the final i18n/security edits.
 - Added `server/data/` to `.gitignore` so generated DBs are not committed.
 - Committed the work in logical commits: backend/account/course foundation, UI/i18n/admin, docs/research, and final fixes.
-- Remaining known gaps: full content translation, committed Playwright E2E, email verification/reset, prerequisites/quizzes, Postgres/multi-instance deployment, and a Qiskit code-lab mode.
+- Remaining known gaps: admin-authored content translation, committed Playwright E2E, email verification/reset, prerequisites/quizzes, Postgres/multi-instance deployment, and a Qiskit code-lab mode.
+
+## Phase 9 — Default Hindi lesson content (follow-up)
+
+- The first Hindi pass translated the UI chrome but left authored lesson bodies/exercises in English. The follow-up adds `src/data/contentHi.ts` with course/module metadata and full Hindi summaries, bodies, and exercises for all 29 default lessons.
+- `CoursesView` now selects the Hindi lesson text, course text, and module text when `lang === 'hi'`, so the lesson reader is fully Hindi for the default catalog.
+- Added `src/data/contentHi.test.ts`, which fails if any course/module/lesson lacks Hindi content or if a Hindi entry is extra.
+- Updated the Settings/README copy: admin-authored content is English unless Hindi is provided; the default catalog is fully Hindi.
+- Verification: `tsc --noEmit` clean, `npm test` **28 passed** (was 27), and a content coverage check across all 29 lessons.
 
 ## Verification snapshot
 
-- `npm test` → 27 passed.
+- `npm test` → 28 passed.
 - `npm run typecheck` → clean.
 - `npm run build` → passed (Vite build successful).
 - Browser E2E → signup/login, enroll, lesson complete, Hindi UI, progress, admin users/courses.

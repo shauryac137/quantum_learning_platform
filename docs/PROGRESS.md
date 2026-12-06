@@ -8,7 +8,7 @@ Legend: ✅ shipped and verified; ⚠️ partial with a known limit; ⬜ not sta
 1. **Hindi should translate more than the main navigation.**
    - ✅ New auth, courses/admin, home, settings, and progress UI chrome is translated to Hindi.
    - ✅ Skill-tree nodes, badges, level names, streak/badge counts, and settings copy are translated.
-   - ⚠️ Authored lesson bodies, exercises, and some legacy tool explanations remain English. The Settings/README copy states this boundary. Full content translation is a content task, not a rendering task.
+   - ✅ Default course/module/lesson metadata, bodies, and exercises are fully Hindi (29 lessons). Admin-authored content is English unless Hindi is provided.
    - ✅ Language persists per user (and in localStorage for guests).
 
 2. **User management with login/signup, per-user streaks, and an admin.**
@@ -21,7 +21,7 @@ Legend: ✅ shipped and verified; ⚠️ partial with a known limit; ⬜ not sta
    - ✅ Six courses: 2 beginner, 2 intermediate, 2 advanced; 29 lessons.
    - ✅ Level filters, search, enrollment, course detail, module/lesson list, lesson reader, mark complete, progress/enrollment counts.
    - ✅ Login/signup now lands on the Courses page, so course selection is the default next step.
-   - ⚠️ Course content is authored in English; the UI is Hindi.
+   - ✅ Default course/module/lesson content, including bodies and exercises, is Hindi.
    - ⚠️ No per-course prerequisites, quizzes, or auto-graded exercises yet; completion is mark-complete plus XP.
 
 4. **Deep research on quantum at all levels.**
@@ -42,7 +42,7 @@ Legend: ✅ shipped and verified; ⚠️ partial with a known limit; ⬜ not sta
 - [x] Progress/streaks: server streak logic, IST date, login/visit/completion updates, client merge.
 - [x] i18n: dictionary, interpolation, user language persistence, Hindi fields for skill tree/badges, key new surfaces.
 - [x] Security: bcrypt, hashed session tokens, httpOnly cookies, admin role checks, last-admin guard, inactive-session rejection, input sanitization/dedupe.
-- [x] Tests: 27 Vitest/Supertest/unit tests.
+- [x] Tests: 28 Vitest/Supertest/unit tests.
 - [x] Build/typecheck: `tsc -b && vite build` passes.
 - [x] Browser E2E: signup/login, enroll, complete lesson, Hindi UI, progress, admin users/courses.
 - [x] Docs: README, architecture, decisions, progress, curriculum research, activity log.
@@ -50,7 +50,7 @@ Legend: ✅ shipped and verified; ⚠️ partial with a known limit; ⬜ not sta
 
 ## Known gaps / next steps
 
-- ⚠️ Full lesson/exercise content translation to Hindi (or a per-lesson `hi` content workflow).
+- ⚠️ Add optional Hindi fields to the admin lesson data model/admin form so admin-authored content can be bilingual too.
 - ⚠️ Run a committed Playwright E2E suite instead of a scripted browser smoke.
 - ⚠️ Add email verification/password reset (not implemented).
 - ⚠️ Add per-course prerequisites, quizzes, and auto-graded circuit exercises.
@@ -67,4 +67,4 @@ npm run typecheck
 npm run build
 ```
 
-Latest recorded result: 27 tests passed; build passed; browser E2E completed signup → enroll → lesson complete → Hindi progress/admin checks.
+Latest recorded result: 28 tests passed; build passed; browser E2E completed signup → enroll → lesson complete → Hindi progress/admin checks.

@@ -79,7 +79,8 @@ src/
 │   ├── ScrollLessons.tsx
 │   └── ... shared UI
 ├── data/
-│   ├── i18n.ts           # English/Hindi dictionaries + interpolation
+│   ├── i18n.ts           # English/Hindi UI dictionaries + interpolation
+│   ├── contentHi.ts      # default Hindi course/module/lesson text and full lesson bodies
 │   ├── progress.ts       # guest progress schema, levels, skill tree, badges
 │   ├── challenges.ts
 │   └── glossary.ts
@@ -174,15 +175,15 @@ npm run typecheck
 npm run build
 ```
 
-The current suite covers progress sanitization, challenge data, the quantum simulator, and the API: signup validation/login/admin protection, catalog levels, enrollment/lesson completion/enforcement, admin CRUD/site text, progress sanitization, and deactivated-session rejection. The latest recorded run is **27 tests passed**.
+The current suite covers progress sanitization, challenge data, the quantum simulator, Hindi content coverage, and the API: signup validation/login/admin protection, catalog levels, enrollment/lesson completion/enforcement, admin CRUD/site text, progress sanitization, and deactivated-session rejection. The latest recorded run is **28 tests passed**.
 
 A browser smoke covered signup → Courses → enroll → lesson complete → Hindi Progress/Settings → admin Users/Courses. That smoke is not a committed Playwright suite; see `docs/PROGRESS.md` for the remaining E2E work.
 
 ## Localization
 
-- `src/data/i18n.ts` holds the dictionaries; `t(lang, key, vars?)` returns the Hindi value, falls back to English, and supports `{name}` interpolation.
-- `ProgressView`, `HomeDashboard`, `SettingsView`, `AuthView`, `CoursesView`, and `AdminView` use the dictionary. Skill nodes, badges, and level titles have explicit Hindi fields in `src/data/progress.ts`.
-- **Content boundary:** lesson text and exercises are authored English content. The UI chrome is translated. The Settings page and this README say so. Full content translation would be a per-lesson `hi` content pass, not a code flag.
+- `src/data/i18n.ts` holds the UI dictionaries; `t(lang, key, vars?)` returns the Hindi value, falls back to English, and supports `{name}` interpolation.
+- `src/data/contentHi.ts` holds the default Hindi course/module/lesson text, including full lesson bodies and exercises. `CoursesView` selects the Hindi content when `lang === 'hi'`; the UI dictionaries and `src/data/progress.ts` handle the remaining chrome, skill nodes, badges, and level names.
+- **Admin-authored content:** lessons created in the admin console are stored in English in the API. The default 29-lesson catalog is fully translated. Adding optional Hindi fields to the lesson data model/admin form would extend this to admin content; that is not in the current default content.
 
 ## Deployment notes
 
