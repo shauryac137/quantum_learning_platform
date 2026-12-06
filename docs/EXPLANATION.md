@@ -1,5 +1,7 @@
 # Cute Qubit — Audit Fix Report
 
+> **Superseded for the current feature expansion.** This report records the pre-expansion audit (17 tests, client-only progress). The current app adds accounts, courses, streaks, admin, and Hindi app chrome; see `README.md`, `docs/PROGRESS.md`, `docs/ACTIVITY_LOG.md`, and the test output for the current 27-test status. The historical findings below remain useful context.
+
 Date: 2026-12-06
 Scope: client-side quantum learning app (React 19 + TypeScript + Vite), simulator, progress storage, routing/navigation, learning interactions, accessibility, copy, and build/toolchain.
 Status: complete. Build, 17 unit tests, Playwright runtime smoke, Axe audit, and production preview smoke pass.
