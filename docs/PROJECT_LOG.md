@@ -37,7 +37,7 @@ This file is the running engineering log for the requested updates. Entries are 
 - [13:20 IST] Wrote `docs/quantum-curriculum.md`, `docs/ARCHITECTURE.md`, `docs/DECISIONS.md`, `docs/PROGRESS.md`, and this log's companion `docs/ACTIVITY_LOG.md`.
 - [13:25 IST] Final build/test run and commit; remaining gaps are admin-authored content translation, committed Playwright E2E, email verification/reset, prerequisites/quizzes, Postgres/multi-instance deployment, and a Qiskit code-lab mode.
 - [13:30 IST] Added default Hindi lesson content (course/module metadata plus full summaries, bodies, and exercises for all 29 lessons) in `src/data/contentHi.ts`, wired it into `CoursesView`, and added a coverage test. `tsc --noEmit` clean; **28 tests passed**.
-- [13:35 IST] Research fan-out completed: a 51-lesson, 6-course, 22-module expansion map with prerequisites, XP/duration, lab mappings, misconceptions, assessment ideas, and sources. Documented in `docs/quantum-curriculum-full.md`; the shipped app remains 29 lessons, so no app/test changes.
+- [13:35 IST] Research fan-out completed: a 51-lesson, 6-course, 18-module expansion map with prerequisites, XP/duration, lab mappings, misconceptions, assessment ideas, and sources. Documented in `docs/quantum-curriculum-full.md`; the shipped app remains 29 lessons, so no app/test changes.
 
 **Final status**
 - Feature expansion complete for the requested scope: accounts, streaks, six courses/29 lessons, admin console, Hindi app chrome, and fully Hindi default lesson content.
