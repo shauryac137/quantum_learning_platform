@@ -10,7 +10,7 @@ import {
   Sparkles,
   Trophy,
 } from 'lucide-react';
-import { api, type CourseDetail, type CourseSummary, type Enrollment, type LessonCompleteResponse } from '../lib/api';
+import { api, type CourseDetail, type CourseSummary, type Enrollment, type LessonCompleteResponse, type LessonQuiz } from '../lib/api';
 import type { UserProgress } from '../data/progress';
 import type { Language } from '../data/i18n';
 import { t } from '../data/i18n';
@@ -62,6 +62,23 @@ export const CoursesView: React.FC<CoursesViewProps> = ({
   const [detailError, setDetailError] = useState<string | null>(null);
   const [selectedLessonId, setSelectedLessonId] = useState<string | null>(null);
   const [completing, setCompleting] = useState(false);
+  const [enrollError, setEnrollError] = useState<string | null>(null);
+  const [lessonError, setLessonError] = useState<string | null>(null);
+  const [lessonQuiz, setLessonQuiz] = useState<LessonQuiz | null>(null);
+  const [quizLoading, setQuizLoading] = useState(false);
+  const [quizSubmitting, setQuizSubmitting] = useState(false);
+  const [quizAnswers, setQuizAnswers] = useState<Record<string, number>>({});
+  const [quizFeedback, setQuizFeedback] = useState<{
+    passed: boolean;
+    results: { id: string; correct: boolean }[];
+    explanations: { id: string; explanation: string }[];
+  } | null>(null);
+
+  const prerequisiteCourse = (id: string) => catalog.find((course) => course.id === id);
+  const missingPrerequisites = (course: CourseSummary) =>
+    (course.prerequisiteCourseIds ?? []).map((id) => prerequisiteCourse(id)).filter(
+      (course) => course && !enrollments.some((enrollment) => enrollment.courseId === course.id && enrollment.status === 'completed'),
+    );
 
   const enrolledIds = new Set(enrollments.map((e) => e.courseId));
   const selectedEnrollment = enrollments.find((e) => e.courseId === selectedCourseId && e.status !== 'dropped');
@@ -117,6 +134,29 @@ export const CoursesView: React.FC<CoursesViewProps> = ({
     ? detail.modules.flatMap((module) => module.lessons).filter((lesson) => progress.completedLessons.includes(lesson.id)).length
     : 0;
   const totalCount = detail ? detail.modules.reduce((sum, module) => sum + module.lessons.length, 0) : 0;
+  const detailLocked = detail ? missingPrerequisites(detail.course).length > 0 && !selectedEnrollment : false;
+  const selectedLessonQuizBlocked = Boolean(
+    selectedLesson
+    && !progress.completedLessons.includes(selectedLesson.id)
+    && (quizLoading || Boolean(lessonQuiz && !lessonQuiz.passed))
+  );
+
+  useEffect(() => {
+    let cancelled = false;
+    setLessonQuiz(null);
+    setQuizAnswers({});
+    setQuizFeedback(null);
+    if (!selectedLesson?.id || progress.completedLessons.includes(selectedLesson.id)) {
+      setQuizLoading(false);
+      return () => { cancelled = true; };
+    }
+    setQuizLoading(true);
+    api.lessonQuiz(selectedLesson.id)
+      .then((data) => { if (!cancelled) setLessonQuiz(data.quiz); })
+      .catch(() => { if (!cancelled) setLessonQuiz(null); })
+      .finally(() => { if (!cancelled) setQuizLoading(false); });
+    return () => { cancelled = true; };
+  }, [selectedLesson?.id, progress.completedLessons]);
 
   async function handleEnrollClick(courseId: string) {
     if (!user) {
@@ -129,9 +169,10 @@ export const CoursesView: React.FC<CoursesViewProps> = ({
     }
     try {
       await onEnroll(courseId);
+      setEnrollError(null);
       onSelectCourse(courseId);
-    } catch {
-      // The parent surfaces a message if enrollment fails.
+    } catch (error) {
+      setEnrollError(error instanceof Error && error.message ? error.message : 'Enrollment failed.');
     }
   }
 
@@ -141,10 +182,28 @@ export const CoursesView: React.FC<CoursesViewProps> = ({
     try {
       const data = await api.completeLesson(selectedLesson.id);
       onLessonComplete(data);
-    } catch {
-      // The UI remains usable; a transient failure can be retried.
+      setLessonError(null);
+    } catch (error) {
+      setLessonError(error instanceof Error && error.message ? error.message : 'Could not mark this lesson complete.');
     } finally {
       setCompleting(false);
+    }
+  }
+
+  async function handleQuizSubmit() {
+    if (!selectedLesson || !user) return;
+    setQuizSubmitting(true);
+    setLessonError(null);
+    try {
+      const result = await api.submitLessonQuiz(selectedLesson.id, quizAnswers);
+      setQuizFeedback(result);
+      if (result.passed) {
+        setLessonQuiz((current) => current ? { ...current, passed: true, attempts: result.attempts } : current);
+      }
+    } catch (error) {
+      setLessonError(error instanceof Error && error.message ? error.message : t(lang, 'lessonError'));
+    } finally {
+      setQuizSubmitting(false);
     }
   }
 
@@ -189,10 +248,11 @@ export const CoursesView: React.FC<CoursesViewProps> = ({
                     <button
                       type="button"
                       onClick={() => handleEnrollClick(detail.course.id)}
-                      className="btn-amber inline-flex items-center gap-2 px-4 py-2.5 text-xs"
+                      disabled={detailLocked}
+                      className="btn-amber inline-flex items-center gap-2 px-4 py-2.5 text-xs disabled:opacity-50"
                     >
                       <GraduationCap size={15} />
-                      {user ? t(lang, 'enroll') : t(lang, 'loginToEnroll')}
+                      {detailLocked ? t(lang, 'locked') : user ? t(lang, 'enroll') : t(lang, 'loginToEnroll')}
                     </button>
                   )}
                   <span className="text-[11px] opacity-60">{t(lang, 'xpReward')}: {detail.course.xpReward}</span>
@@ -204,6 +264,11 @@ export const CoursesView: React.FC<CoursesViewProps> = ({
                   style={{ width: `${totalCount ? (completedCount / totalCount) * 100 : 0}%` }}
                 />
               </div>
+              {enrollError && (
+                <div className="rounded-xl border border-rose-400/30 bg-rose-500/10 px-3 py-2 text-xs text-rose-200">
+                  {enrollError}
+                </div>
+              )}
             </header>
 
             <div className="grid lg:grid-cols-[320px_1fr] gap-5 items-start">
@@ -247,9 +312,10 @@ export const CoursesView: React.FC<CoursesViewProps> = ({
                     <button
                       type="button"
                       onClick={() => handleEnrollClick(detail.course.id)}
-                      className="mt-2 w-full rounded-full bg-amber-400 px-3 py-2 text-[11px] font-black text-[#07090D]"
+                      disabled={detailLocked}
+                      className="mt-2 w-full rounded-full bg-amber-400 px-3 py-2 text-[11px] font-black text-[#07090D] disabled:opacity-50"
                     >
-                      {user ? t(lang, 'enroll') : t(lang, 'loginToEnroll')}
+                      {detailLocked ? t(lang, 'locked') : user ? t(lang, 'enroll') : t(lang, 'loginToEnroll')}
                     </button>
                   </div>
                 )}
@@ -273,10 +339,10 @@ export const CoursesView: React.FC<CoursesViewProps> = ({
                         <button
                           type="button"
                           onClick={handleCompleteLesson}
-                          disabled={!selectedEnrollment || !user || completing}
+                          disabled={!selectedEnrollment || !user || completing || selectedLessonQuizBlocked}
                           className="btn-amber inline-flex items-center gap-2 px-4 py-2 text-xs disabled:opacity-50"
                         >
-                          {completing ? t(lang, 'saving') : t(lang, 'markComplete')}
+                          {completing ? t(lang, 'saving') : quizLoading ? t(lang, 'lessonQuizLoading') : selectedLessonQuizBlocked ? t(lang, 'quizRequired') : t(lang, 'markComplete')}
                         </button>
                       )}
                     </div>
@@ -293,6 +359,66 @@ export const CoursesView: React.FC<CoursesViewProps> = ({
                         </div>
                         <p className="text-sm leading-6">{lessonText(selectedLesson, lang).exercise}</p>
                       </div>
+                    )}
+
+                    {selectedLesson && !progress.completedLessons.includes(selectedLesson.id) && (
+                      <div className="rounded-2xl border border-sky-400/30 bg-sky-500/10 p-4 space-y-3">
+                        <div className="flex items-center gap-2 text-xs font-black uppercase tracking-wider text-sky-200">
+                          <GraduationCap size={14} /> {t(lang, 'lessonQuiz')}
+                        </div>
+                        {quizLoading && <p className="text-xs opacity-75">{t(lang, 'lessonQuizLoading')}</p>}
+                        {lessonQuiz && !lessonQuiz.passed && (
+                          <>
+                            {lessonQuiz.questions.map((question, questionIndex) => {
+                              const feedback = quizFeedback?.results.find((result) => result.id === question.id);
+                              const explanation = quizFeedback?.explanations.find((item) => item.id === question.id)?.explanation;
+                              return (
+                                <div key={question.id} className="space-y-2">
+                                  <p className="text-xs font-bold">{questionIndex + 1}. {question.question}</p>
+                                  <div className="grid gap-1">
+                                    {question.options.map((option, optionIndex) => (
+                                      <label key={optionIndex} className="flex items-center gap-2 text-xs">
+                                        <input
+                                          type="radio"
+                                          name={`quiz-${question.id}`}
+                                          checked={quizAnswers[question.id] === optionIndex}
+                                          onChange={() => setQuizAnswers((current) => ({ ...current, [question.id]: optionIndex }))}
+                                          className="accent-amber-400"
+                                        />
+                                        {option}
+                                      </label>
+                                    ))}
+                                  </div>
+                                  {feedback && !feedback.correct && explanation && (
+                                    <p className="text-[11px] text-rose-200">{explanation}</p>
+                                  )}
+                                </div>
+                              );
+                            })}
+                            <div className="flex flex-wrap items-center gap-2">
+                              <button
+                                type="button"
+                                disabled={quizSubmitting || Object.keys(quizAnswers).length !== lessonQuiz.questions.length}
+                                onClick={handleQuizSubmit}
+                                className="rounded-full bg-sky-400 px-4 py-2 text-[11px] font-black text-[#07090D] disabled:opacity-50"
+                              >
+                                {quizSubmitting ? t(lang, 'checkingAnswers') : t(lang, 'checkAnswers')}
+                              </button>
+                              {quizFeedback && !quizFeedback.passed && (
+                                <span className="text-[11px] text-rose-200">{t(lang, 'quizNotQuite')}</span>
+                              )}
+                            </div>
+                          </>
+                        )}
+                        {lessonQuiz?.passed && (
+                          <p className="flex items-center gap-1.5 text-xs font-bold text-emerald-200">
+                            <CheckCircle2 size={14} /> {t(lang, 'quizPassed')}
+                          </p>
+                        )}
+                      </div>
+                    )}
+                    {lessonError && (
+                      <p className="text-xs text-rose-200">{lessonError}</p>
                     )}
 
                     <div className="flex flex-wrap items-center gap-3 pt-2 border-t border-white/10">
@@ -386,6 +512,8 @@ export const CoursesView: React.FC<CoursesViewProps> = ({
           {filtered.map((course) => {
             const enrolled = enrolledIds.has(course.id);
             const enrollment = enrollments.find((e) => e.courseId === course.id && e.status !== 'dropped');
+            const lockedPrereqs = missingPrerequisites(course);
+            const locked = lockedPrereqs.length > 0 && !enrolled;
             const details = courseText(course, lang);
             return (
               <article key={course.id} className="sage-card p-5 flex flex-col gap-3 hover:-translate-y-0.5 transition">
@@ -399,6 +527,16 @@ export const CoursesView: React.FC<CoursesViewProps> = ({
                   <h3 className="text-lg font-black leading-snug">{details.title}</h3>
                   <p className="text-xs opacity-70">{details.topic}</p>
                 </div>
+                {(() => {
+                  const locked = missingPrerequisites(course);
+                  if (locked.length === 0) return null;
+                  return (
+                    <div className="rounded-xl border border-amber-400/30 bg-amber-500/10 px-3 py-2 text-[11px] leading-5 text-amber-800 dark:text-amber-200">
+                      <span className="inline-flex items-center gap-1 font-black"><Lock size={12} /> {t(lang, 'prerequisitesRequired')}</span>
+                      <span className="block opacity-80">{locked.map((item) => item?.title).join(' · ')}</span>
+                    </div>
+                  );
+                })()}
                 <p className="text-xs leading-5 opacity-80 flex-1">{details.description}</p>
                 <div className="flex flex-wrap items-center gap-2 text-[11px] opacity-70">
                   <span>{course.totalLessons} {t(lang, 'lessons')}</span>
@@ -409,13 +547,15 @@ export const CoursesView: React.FC<CoursesViewProps> = ({
                 <button
                   type="button"
                   onClick={() => handleEnrollClick(course.id)}
-                  className={`mt-auto inline-flex items-center justify-center gap-2 rounded-full px-4 py-2.5 text-xs font-black transition ${
+                  disabled={locked}
+                  title={locked ? `Complete ${lockedPrereqs.map((item) => item?.title).join(' and ')} first` : undefined}
+                  className={`mt-auto inline-flex items-center justify-center gap-2 rounded-full px-4 py-2.5 text-xs font-black transition disabled:cursor-not-allowed disabled:opacity-50 ${
                     enrolled
                       ? 'bg-amber-400 text-[#07090D] hover:bg-amber-300'
                       : 'border border-amber-500/40 dark:border-amber-400/40 text-amber-700 dark:text-amber-200 hover:bg-amber-400/10'
                   }`}
                 >
-                  {enrolled ? <><PlayCircle size={15} /> {t(lang, 'openCourse')}</> : <><GraduationCap size={15} /> {user ? t(lang, 'enroll') : t(lang, 'loginToEnroll')}</>}
+                  {locked ? <><Lock size={15} /> {t(lang, 'locked')}</> : enrolled ? <><PlayCircle size={15} /> {t(lang, 'openCourse')}</> : <><GraduationCap size={15} /> {user ? t(lang, 'enroll') : t(lang, 'loginToEnroll')}</>}
                 </button>
               </article>
             );

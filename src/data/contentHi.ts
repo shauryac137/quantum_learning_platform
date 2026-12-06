@@ -256,6 +256,11 @@ export function moduleText(module: Module, lang: Language): string {
 export function lessonText(lesson: Lesson, lang: Language): Lesson {
   if (lang !== 'hi') return lesson;
   const hi = lessonsHi[lesson.id];
-  if (!hi) return lesson;
-  return { ...lesson, title: hi.title, summary: hi.summary, body: hi.body, exercise: hi.exercise ?? lesson.exercise };
+  return {
+    ...lesson,
+    title: hi?.title || lesson.titleHi || lesson.title,
+    summary: hi?.summary || lesson.summaryHi || lesson.summary,
+    body: hi?.body || lesson.bodyHi || lesson.body,
+    exercise: hi?.exercise || lesson.exerciseHi || lesson.exercise,
+  };
 }

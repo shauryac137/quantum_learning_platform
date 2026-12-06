@@ -3,6 +3,7 @@ import { motion, MotionConfig } from 'framer-motion';
 import {
   Award,
   BookOpen,
+  Code2,
   Compass,
   Cpu,
   Home,
@@ -25,6 +26,7 @@ import { AdminView } from './components/AdminView';
 import { AuthView } from './components/AuthView';
 import { BlochSphere } from './components/BlochSphere';
 import { ChallengesView } from './components/ChallengesView';
+import { CodeLabView } from './components/CodeLabView';
 import { CircuitCanvas } from './components/CircuitCanvas';
 import { CoursesView } from './components/CoursesView';
 import { EntanglementPlayground } from './components/EntanglementPlayground';
@@ -92,6 +94,7 @@ const PAGE_IDS = [
   'circuit',
   'entanglement',
   'algorithms',
+  'codelab',
   'challenges',
   'noise',
   'progress',
@@ -267,8 +270,15 @@ export function App() {
     const [enrollments, setEnrollments] = useState<Enrollment[]>([]);
     const [catalog, setCatalog] = useState<CourseSummary[]>([]);
     const [selectedCourseId, setSelectedCourseId] = useState<string | null>(null);
-      const [pendingCourseId, setPendingCourseId] = useState<string | null>(null);
-      const [authMode, setAuthMode] = useState<'login' | 'signup'>('login');
+          const [pendingCourseId, setPendingCourseId] = useState<string | null>(null);
+          const authParams = new URLSearchParams(typeof window === 'undefined' ? '' : (window.location.hash.split('?')[1] ?? ''));
+          const initialTokenMode = authParams.get('mode');
+          const initialToken = initialTokenMode === 'reset' || initialTokenMode === 'verify' ? authParams.get('token') : null;
+          const [authMode, setAuthMode] = useState<'login' | 'signup'>(initialTokenMode === 'signup' ? 'signup' : 'login');
+          const [authToken, setAuthToken] = useState<string | null>(initialToken);
+          const [authTokenMode, setAuthTokenMode] = useState<'reset' | 'verify' | null>(
+            initialTokenMode === 'reset' || initialTokenMode === 'verify' ? initialTokenMode : null,
+          );
     const [storageError, setStorageError] = useState(false);
     const mountedHash = useRef(false);
     const syncingFromHistory = useRef(false);
@@ -539,6 +549,7 @@ export function App() {
       { id: 'circuit', label: t(lang, 'navCircuit'), shortLabel: t(lang, 'navCircuitShort'), icon: <Cpu size={17} /> },
       { id: 'entanglement', label: t(lang, 'navEntanglement'), shortLabel: t(lang, 'navEntanglement'), icon: <Link2 size={17} /> },
       { id: 'algorithms', label: t(lang, 'navAlgorithms'), shortLabel: t(lang, 'navAlgorithms'), icon: <Sparkles size={17} /> },
+      { id: 'codelab', label: t(lang, 'navCodeLab'), shortLabel: t(lang, 'navCodeLabShort'), icon: <Code2 size={17} /> },
       { id: 'challenges', label: t(lang, 'navChallenges'), shortLabel: t(lang, 'navChallenges'), icon: <Trophy size={17} /> },
       { id: 'noise', label: t(lang, 'navNoise'), shortLabel: t(lang, 'navNoiseShort'), icon: <ShieldAlert size={17} /> },
       { id: 'progress', label: t(lang, 'navProgress'), shortLabel: t(lang, 'navProgress'), icon: <Award size={17} /> },
@@ -554,22 +565,23 @@ export function App() {
     const handleSearchSubmit = (e: React.FormEvent) => {
       e.preventDefault();
       const q = searchQuery.trim().toLowerCase();
-      if (!q) return;
-      if (q.includes('home') || q.includes('dashboard')) setPage('home');
-            else if (q.includes('admin')) setPage('admin');
-            else if (q.includes('course')) setPage('courses');
-            else if (q.includes('learn') || q.includes('lesson')) setPage('learn');
-      else if (q.includes('bloch')) setPage('bloch');
-      else if (q.includes('circuit')) setPage('circuit');
-      else if (q.includes('entangl') || q.includes('bell')) setPage('entanglement');
-      else if (q.includes('grover') || q.includes('shor') || q.includes('deutsch') || q.includes('algo')) setPage('algorithms');
-      else if (q.includes('noise') || q.includes('error')) setPage('noise');
-      else if (q.includes('quiz') || q.includes('puzzle') || q.includes('challenge')) setPage('challenges');
-      else if (q.includes('progress') || q.includes('streak') || q.includes('badge')) setPage('progress');
-      else if (q.includes('settings') || q.includes('preference') || q.includes('theme') || q.includes('language')) setPage('settings');
-      else if (q.includes('glossary') || q.includes('term') || q.includes('tutor') || q.includes('dictionary')) setPage('glossary');
-      else if (q.includes('superposition') || q.includes('interference') || q.includes('measure')) setPage('learn');
-      else setPage('glossary');
+            if (!q) return;
+            if (q.includes('home') || q.includes('dashboard') || q.includes('होम') || q.includes('डैशबोर्ड')) setPage('home');
+                  else if (q.includes('admin') || q.includes('एडमिन')) setPage('admin');
+                  else if (q.includes('course') || q.includes('कोर्स')) setPage('courses');
+                  else if (q.includes('learn') || q.includes('lesson') || q.includes('सीखें') || q.includes('पाठ')) setPage('learn');
+            else if (q.includes('bloch') || q.includes('ब्लॉख')) setPage('bloch');
+            else if (q.includes('circuit') || q.includes('सर्किट')) setPage('circuit');
+            else if (q.includes('entangl') || q.includes('bell') || q.includes('एंटैंगलमेंट') || q.includes('बेल')) setPage('entanglement');
+            else if (q.includes('qiskit') || q.includes('code lab') || q.includes('कोड लैब')) setPage('codelab');
+            else if (q.includes('grover') || q.includes('shor') || q.includes('deutsch') || q.includes('algo') || q.includes('ग्रोवर') || q.includes('एल्गोरिदम')) setPage('algorithms');
+            else if (q.includes('noise') || q.includes('error') || q.includes('शोर') || q.includes('त्रुटि')) setPage('noise');
+            else if (q.includes('quiz') || q.includes('puzzle') || q.includes('challenge') || q.includes('क्विज़') || q.includes('पज़ल') || q.includes('चुनौती')) setPage('challenges');
+            else if (q.includes('progress') || q.includes('streak') || q.includes('badge') || q.includes('प्रगति') || q.includes('स्ट्रीक') || q.includes('बैज')) setPage('progress');
+            else if (q.includes('settings') || q.includes('preference') || q.includes('theme') || q.includes('language') || q.includes('सेटिंग') || q.includes('पसंद') || q.includes('थीम') || q.includes('भाषा')) setPage('settings');
+            else if (q.includes('glossary') || q.includes('term') || q.includes('tutor') || q.includes('dictionary') || q.includes('शब्दकोश') || q.includes('शब्द') || q.includes('ट्यूटर')) setPage('glossary');
+            else if (q.includes('superposition') || q.includes('interference') || q.includes('measure') || q.includes('सुपरपोज़िशन') || q.includes('व्यतिकरण') || q.includes('मापन')) setPage('learn');
+            else setPage('glossary');
     };
 
   const handleAuthenticated = (data: MeResponse) => {
@@ -662,15 +674,23 @@ export function App() {
           return (
             <ErrorBoundary>
               <AuthView
-                lang={lang}
-                mode={authMode}
-                onModeChange={setAuthMode}
-                onAuthenticated={handleAuthenticated}
-                onBack={() => {
-                  setInLanding(false);
-                  setPage('home');
-                }}
-              />
+                              lang={lang}
+                              mode={authMode}
+                              onModeChange={setAuthMode}
+                              onAuthenticated={handleAuthenticated}
+                              onBack={() => {
+                                setInLanding(false);
+                                setPage('home');
+                              }}
+                              onDone={() => {
+                                setAuthToken(null);
+                                setAuthTokenMode(null);
+                                setAuthMode('login');
+                                if (typeof window !== 'undefined') window.location.hash = '#/auth';
+                              }}
+                              token={authToken}
+                              tokenMode={authTokenMode}
+                            />
             </ErrorBoundary>
           );
         }
@@ -980,15 +1000,17 @@ export function App() {
                     )}
 
                     {page === 'algorithms' && (
-                      <AlgorithmsView
-                        onLoadCircuitInLab={(qubits, ops) => {
-                          setLabQubits(qubits);
-                          setLabOps(ops);
-                          setStepMode(false);
-                          setPage('circuit');
-                        }}
-                      />
-                    )}
+                                          <AlgorithmsView
+                                            onLoadCircuitInLab={(qubits, ops) => {
+                                              setLabQubits(qubits);
+                                              setLabOps(ops);
+                                              setStepMode(false);
+                                              setPage('circuit');
+                                            }}
+                                          />
+                                        )}
+
+                                        {page === 'codelab' && <CodeLabView lang={lang} />}
 
                     {page === 'challenges' && (
                       <ChallengesView

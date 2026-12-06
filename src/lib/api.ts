@@ -43,6 +43,8 @@ export type CourseSummary = {
   tint: string;
   xpReward: number;
   published: boolean;
+  archived?: boolean;
+  prerequisiteCourseIds: string[];
   completedLessons: number;
   totalLessons: number;
 };
@@ -57,6 +59,11 @@ export type Lesson = {
   orderIndex: number;
   labId: string | null;
   published: boolean;
+  archived?: boolean;
+  titleHi?: string;
+  summaryHi?: string;
+  bodyHi?: string;
+  exerciseHi?: string;
 };
 
 export type Module = {
@@ -92,6 +99,20 @@ export type LessonCompleteResponse = {
   enrollments: Enrollment[];
 };
 
+export type LessonQuizQuestion = {
+  id: string;
+  question: string;
+  options: string[];
+};
+
+export type LessonQuiz = {
+  lessonId: string;
+  quizId: string;
+  passed: boolean;
+  attempts: number;
+  questions: LessonQuizQuestion[];
+};
+
 export type AdminUser = {
   id: string;
   email: string;
@@ -118,6 +139,8 @@ export type AdminCourse = {
   tint: string;
   xpReward: number;
   published: boolean;
+  archived?: boolean;
+  prerequisiteCourseIds: string[];
   moduleCount: number;
   lessonCount: number;
   enrollmentCount: number;
@@ -177,11 +200,25 @@ export const api = {
     apiFetch<MeResponse>('/auth/login', { method: 'POST', body: JSON.stringify({ email, password }) }),
   signup: (name: string, email: string, password: string) =>
     apiFetch<MeResponse>('/auth/signup', { method: 'POST', body: JSON.stringify({ name, email, password }) }),
+  forgotPassword: (email: string) =>
+    apiFetch<{ ok: true; devResetUrl?: string }>('/auth/forgot-password', { method: 'POST', body: JSON.stringify({ email }) }),
+  resetPassword: (token: string, password: string) =>
+    apiFetch<{ ok: true }>('/auth/reset-password', { method: 'POST', body: JSON.stringify({ token, password }) }),
+  verifyEmail: (token: string) =>
+    apiFetch<{ ok: true; user: User }>('/auth/verify-email', { method: 'POST', body: JSON.stringify({ token }) }),
+  resendVerification: (email: string) =>
+    apiFetch<{ ok: true }>('/auth/resend-verification', { method: 'POST', body: JSON.stringify({ email }) }),
   logout: () => apiFetch<void>('/auth/logout', { method: 'POST' }),
   setLanguage: (language: 'en' | 'hi') =>
     apiFetch<{ user: User }>('/auth/language', { method: 'PATCH', body: JSON.stringify({ language }) }),
   catalog: () => apiFetch<{ courses: CourseSummary[] }>('/catalog'),
   course: (id: string) => apiFetch<CourseDetail>(`/courses/${encodeURIComponent(id)}`),
+  lessonQuiz: (id: string) => apiFetch<{ quiz: LessonQuiz }>(`/lessons/${encodeURIComponent(id)}/quiz`),
+  submitLessonQuiz: (id: string, answers: Record<string, number>) =>
+    apiFetch<{ passed: boolean; attempts: number; results: { id: string; correct: boolean }[]; explanations: { id: string; explanation: string }[] }>(
+      `/lessons/${encodeURIComponent(id)}/quiz/attempt`,
+      { method: 'POST', body: JSON.stringify({ answers }) },
+    ),
   enrollments: () => apiFetch<{ enrollments: Enrollment[] }>('/enrollments'),
   enroll: (courseId: string) =>
     apiFetch<{ enrollment: { id: string; courseId: string; level: string; status: string } }>(
@@ -228,6 +265,11 @@ export const api = {
     apiFetch<{ user: User }>(`/admin/users/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify(input) }),
   adminResetUserProgress: (id: string) =>
     apiFetch<{ ok: true }>(`/admin/users/${encodeURIComponent(id)}/progress`, { method: 'DELETE' }),
+  adminReconcileUser: (id: string) =>
+    apiFetch<{ progress: UserProgress; stats: Stats; canonicalXp: number; previousXp: number }>(
+      `/admin/users/${encodeURIComponent(id)}/reconcile`,
+      { method: 'POST' },
+    ),
   adminSite: () => apiFetch<{ announcement: string; updatedAt: string | null }>('/admin/site'),
   updateSite: (announcement: string) =>
     apiFetch<{ ok: true; announcement: string }>('/admin/site', { method: 'PUT', body: JSON.stringify({ announcement }) }),

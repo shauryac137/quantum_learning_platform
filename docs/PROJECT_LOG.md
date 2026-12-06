@@ -39,8 +39,9 @@ This file is the running engineering log for the requested updates. Entries are 
 - [13:30 IST] Added default Hindi lesson content (course/module metadata plus full summaries, bodies, and exercises for all 29 lessons) in `src/data/contentHi.ts`, wired it into `CoursesView`, and added a coverage test. `tsc --noEmit` clean; **28 tests passed**.
 - [13:35 IST] Research fan-out completed: a 51-lesson, 6-course, 18-module expansion map with prerequisites, XP/duration, lab mappings, misconceptions, assessment ideas, and sources. Documented in `docs/quantum-curriculum-full.md`; the shipped app remains 29 lessons, so no app/test changes.
 - [13:45 IST] i18n audit completed: the dictionary is now 318 keys with per-user language and the 29-lesson Hindi content pass. Added key-parity/empty-value tests, mobile short labels, document title/meta updates, cross-tab language sync, and `docs/i18n-audit.md`. **31 tests passed**; the remaining large gap is hardcoded tool chrome and English-only search/tutor intent.
+- [18:00 IST] Added course prerequisites, server-graded lesson quizzes for three lessons, and a guided local-simulator Qiskit Code Lab. Enrollment returns 403 with missing prerequisites; completion requires a passing quiz where one exists. Admin course forms support prerequisite selection. Added 1 unit test (37 total) and 1 E2E test (3 total), including prerequisite locking and code-lab execution.
 
 **Final status**
 - Feature expansion complete for the requested scope: accounts, streaks, six courses/29 lessons, admin console, Hindi app chrome, and fully Hindi default lesson content.
-- Verified: 28 tests, typecheck, production build, and browser E2E.
+- Verified: 37 tests, typecheck, production build, and 3 Playwright E2E tests.
 - See `docs/ACTIVITY_LOG.md` for the full chronological record and `docs/quantum-curriculum.md` for the level-by-level research.

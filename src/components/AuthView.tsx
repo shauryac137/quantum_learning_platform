@@ -9,6 +9,91 @@ interface AuthViewProps {
   onModeChange: (mode: 'login' | 'signup') => void;
   onAuthenticated: (data: MeResponse) => void;
   onBack: () => void;
+  onDone?: () => void;
+  token?: string | null;
+  tokenMode?: 'reset' | 'verify' | null;
+}
+
+function TokenPanel({ lang, mode, token, onBack, onDone }: {
+  lang: Language;
+  mode: 'reset' | 'verify';
+  token: string;
+  onBack: () => void;
+  onDone: () => void;
+}) {
+  const [password, setPassword] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
+
+  async function handleSubmit(event: React.FormEvent) {
+    event.preventDefault();
+    setError(null);
+    setNotice(null);
+    if (mode === 'reset' && password.length < 8) {
+      setError(t(lang, 'passwordTooShort'));
+      return;
+    }
+    setLoading(true);
+    try {
+      if (mode === 'reset') await api.resetPassword(token, password);
+      else await api.verifyEmail(token);
+      setNotice(t(lang, mode === 'reset' ? 'resetSuccess' : 'verifySuccess'));
+      onDone();
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : t(lang, 'networkError'));
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  return (
+    <form onSubmit={handleSubmit} className="space-y-4">
+      <div>
+        <h2 className="text-2xl font-black">
+          {mode === 'reset' ? t(lang, 'resetPasswordTitle') : t(lang, 'verifyEmailTitle')}
+        </h2>
+        <p className="text-xs text-slate-400 mt-1">
+          {mode === 'reset'
+            ? t(lang, 'resetPasswordHint')
+            : t(lang, 'verifyEmailHint')}
+        </p>
+      </div>
+      {mode === 'reset' && (
+        <div>
+          <label className="block text-xs font-bold text-slate-300 mb-1.5" htmlFor="reset-password">
+            {t(lang, 'newPassword')}
+          </label>
+          <input
+            id="reset-password"
+            type="password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            autoComplete="new-password"
+            required
+            className="w-full px-4 py-2.5 rounded-xl bg-[#07090D] border border-white/10 text-sm outline-none focus:border-amber-400/70"
+            placeholder="••••••••"
+          />
+        </div>
+      )}
+      {error && (
+        <div role="alert" className="rounded-xl border border-rose-400/40 bg-rose-500/10 px-3 py-2 text-xs font-semibold text-rose-200">
+          {error}
+        </div>
+      )}
+      {notice && (
+        <div role="status" className="rounded-xl border border-emerald-400/40 bg-emerald-500/10 px-3 py-2 text-xs font-semibold text-emerald-200">
+          {notice}
+        </div>
+      )}
+      <button type="submit" disabled={loading} className="btn-amber w-full justify-center px-5 py-3 text-sm disabled:opacity-60">
+        {loading ? t(lang, 'working') : mode === 'reset' ? t(lang, 'updatePassword') : t(lang, 'verifyEmail')}
+      </button>
+      <button type="button" onClick={onBack} className="w-full text-center text-xs font-bold text-slate-400 hover:text-white">
+        {t(lang, 'backToLogin')}
+      </button>
+    </form>
+  );
 }
 
 function friendlyAuthError(error: unknown, lang: Language): string {
@@ -28,12 +113,18 @@ export const AuthView: React.FC<AuthViewProps> = ({
   onModeChange,
   onAuthenticated,
   onBack,
+  onDone,
+  token,
+  tokenMode,
 }) => {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [forgotLoading, setForgotLoading] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [devResetUrl, setDevResetUrl] = useState<string | null>(null);
 
   const isSignup = mode === 'signup';
 
@@ -66,6 +157,26 @@ export const AuthView: React.FC<AuthViewProps> = ({
       setError(friendlyAuthError(err, lang));
     } finally {
       setLoading(false);
+    }
+  }
+
+  async function handleForgot() {
+    setError(null);
+    setNotice(null);
+    setDevResetUrl(null);
+    if (!email.trim()) {
+      setError(t(lang, 'invalidSignup'));
+      return;
+    }
+    setForgotLoading(true);
+    try {
+      const res = await api.forgotPassword(email.trim().toLowerCase());
+      if (res.devResetUrl) setDevResetUrl(res.devResetUrl);
+      else setNotice(t(lang, 'resetSent'));
+    } catch (err) {
+      setError(friendlyAuthError(err, lang));
+    } finally {
+      setForgotLoading(false);
     }
   }
 
@@ -128,6 +239,15 @@ export const AuthView: React.FC<AuthViewProps> = ({
             </div>
           </div>
 
+          {tokenMode && token ? (
+            <TokenPanel
+              lang={lang}
+              mode={tokenMode}
+              token={token}
+              onBack={onBack}
+              onDone={onDone ?? (() => {})}
+            />
+          ) : (
           <form onSubmit={handleSubmit} className="space-y-4">
             {isSignup && (
               <div>
@@ -175,6 +295,29 @@ export const AuthView: React.FC<AuthViewProps> = ({
               />
               <p className="text-[11px] text-slate-500 mt-1.5">{t(lang, 'passwordHint')}</p>
             </div>
+            {!isSignup && (
+              <div className="flex justify-end -mt-2">
+                <button
+                  type="button"
+                  onClick={handleForgot}
+                  disabled={forgotLoading || !email.trim()}
+                  className="text-[11px] font-bold text-amber-300 hover:underline disabled:opacity-50"
+                >
+                  {forgotLoading ? t(lang, 'working') : t(lang, 'forgotPassword')}
+                </button>
+              </div>
+            )}
+            {notice && (
+              <div role="status" className="rounded-xl border border-emerald-400/40 bg-emerald-500/10 px-3 py-2 text-xs font-semibold text-emerald-200">
+                {notice}
+              </div>
+            )}
+            {devResetUrl && (
+              <div className="rounded-xl border border-amber-400/40 bg-amber-500/10 px-3 py-2 text-[11px] text-amber-100">
+                <span className="font-bold">{t(lang, 'resetSent')}</span>{' '}
+                <a href={devResetUrl} className="underline">{devResetUrl}</a>
+              </div>
+            )}
 
             {error && (
               <div role="alert" className="rounded-xl border border-rose-400/40 bg-rose-500/10 px-3 py-2 text-xs font-semibold text-rose-200">
@@ -190,7 +333,9 @@ export const AuthView: React.FC<AuthViewProps> = ({
               {loading ? (isSignup ? t(lang, 'creatingAccount') : t(lang, 'signingIn')) : isSignup ? t(lang, 'createAccount') : t(lang, 'signIn')}
             </button>
           </form>
+          )}
 
+          {!tokenMode && (
           <p className="mt-5 text-center text-xs text-slate-400">
             {isSignup ? t(lang, 'haveAccount') : t(lang, 'noAccount')}{' '}
             <button
@@ -201,6 +346,7 @@ export const AuthView: React.FC<AuthViewProps> = ({
               {isSignup ? t(lang, 'login') : t(lang, 'signup')}
             </button>
           </p>
+          )}
         </section>
       </main>
     </div>

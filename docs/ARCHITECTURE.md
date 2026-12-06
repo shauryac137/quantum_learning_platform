@@ -43,11 +43,12 @@ SQLite tables (see `server/db.js`):
 |---|---|---|
 | `users` | Accounts and roles | `id`, `email` unique, `password_hash` (bcrypt), `name`, `role` (`learner`/`admin`), `language` (`en`/`hi`), `is_active`, `created_at`, `last_login_at` |
 | `sessions` | Server-side sessions | `token_hash` primary key, `user_id`, `expires_at`, `created_at`; FK cascade |
-| `courses` | Course catalog | `id`, `slug` unique, `title`, `description`, `level`, `topic`, `icon`, `tint`, `xp_reward`, `published`, timestamps |
+| `courses` | Course catalog | `id`, `slug` unique, `title`, `description`, `level`, `topic`, `icon`, `tint`, `xp_reward`, `prerequisite_course_ids` JSON, `published`, timestamps |
 | `modules` | Course modules | `id`, `course_id`, `title`, `description`, `order_index` |
 | `lessons` | Course lessons | `id`, `module_id`, `course_id`, `title`, `summary`, `body`, `exercise`, `lab_id`, `xp`, `order_index`, `published` |
 | `enrollments` | User course registrations | `id`, `user_id`, `course_id`, `level`, `status` (`active`/`completed`/`dropped`), `enrolled_at`, `completed_at`; unique `(user_id, course_id, level)` |
 | `user_progress` | Per-user learning progress | `user_id`, `xp`, `completed_lessons` JSON array, `completed_quizzes`, `puzzle_stars`, `unlocked_badges`, `updated_at` |
+| `lesson_quiz_attempts` | Server-graded lesson quiz attempts | `user_id`, `lesson_id`, `passed`, `answers` JSON, `attempts`, `updated_at`; PK `(user_id, lesson_id)` |
 | `user_stats` | Streak state | `user_id`, `current_streak`, `longest_streak`, `last_active_date`, `updated_at` |
 | `admin_audit_log` | Admin action trail | `id`, `admin_id`, `action`, `target_type`, `target_id`, `details` JSON, `created_at` |
 | `site_settings` | Public site text | `key` (`announcement`), `value`, `updated_at` |
@@ -78,12 +79,14 @@ Auth:
 
 Learner:
 - `GET /api/enrollments` — current enrollments with course/summary counts.
-- `POST /api/enrollments` — enroll in a published course; idempotent for the same level.
+- `POST /api/enrollments` — enroll in a published course; idempotent for the same level and rejects missing prerequisites with 403 `missingPrerequisites`.
 - `DELETE /api/enrollments/:id` — drop an enrollment (owner only).
 - `GET /api/progress` — progress + updated streak + enrollments.
 - `PUT /api/progress` — sanitize/replace progress; does not award XP by itself.
 - `POST /api/progress/visit` — streak touch.
-- `POST /api/lessons/:id/complete` — requires an active/completed enrollment; marks the lesson complete, awards the lesson XP, creates `first-spin`, and marks the enrollment completed when all published lessons are done.
+- `POST /api/lessons/:id/complete` — requires an active/completed enrollment; marks the lesson complete, awards the lesson XP, creates `first-spin`, and marks the enrollment completed when all published lessons are done. If the lesson has a quiz and the learner has not passed it, returns 409 `quizRequired`.
+- `GET /api/lessons/:id/quiz` — returns the lesson quiz questions without correct indices, plus whether the learner has passed.
+- `POST /api/lessons/:id/quiz/attempt` — accepts `{ answers: { questionId: optionIndex } }`, grades server-side, stores the attempt, and returns `passed`, `attempts`, per-question results, and explanations for misses.
 
 Admin (all require an active admin):
 - `GET /api/admin/stats` — counts, active-today, completions, streak distribution, recent signups.
@@ -99,12 +102,14 @@ Admin (all require an active admin):
 
 Security notes:
 - Passwords are hashed with bcrypt (cost 12). Passwords are never returned.
-- Sessions are httpOnly cookies; the API never stores the raw token.
-- Auth routes are rate-limited in memory (10 signups/15 min per IP; 10 logins/15 min per IP+email).
+- Sessions are httpOnly cookies; the API never stores the raw token. Session tokens are stored hashed with SHA-256.
+- Auth routes are rate-limited in memory (10 signups/15 min per IP; 10 logins/15 min per IP+email). Expired sessions and stale rate-limit entries are cleaned hourly; a single-instance deployment only.
 - Admin routes enforce role and active status; the last active admin cannot be demoted/deactivated.
 - Deactivating a user invalidates existing sessions (is_active join).
-- The app sets `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, and a CSP in `vercel.json`; the Express app sets a few headers but does not implement full CSRF tokens or HTTPS termination. Use HTTPS and a reverse proxy in production; `secure` cookies are enabled when `NODE_ENV=production`.
-- SQLite is local and single-writer; for multi-instance production, move to PostgreSQL/MySQL and make rate limiting/session storage shared.
+- Password reset and email verification use single-use, hashed tokens with expiry (60 minutes for reset, 24 hours for verification). The dev mail transport stores messages in `mail_outbox` and exposes them only through `/api/auth/dev/mail`, which is disabled when `isProduction` is true or `ALLOW_DEV_MAIL=0`.
+- Unsafe `/api` requests with an `Origin` header are rejected unless the origin is the request host or in `ALLOWED_ORIGINS`. Responses set `X-Content-Type-Options`, `X-Frame-Options: DENY`, `Referrer-Policy`, and a CSP (stricter in production; dev allows Vite HMR/websocket origins).
+- The app sets `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, and CSP in `vercel.json` and in Express. There are no separate CSRF tokens; the origin allow-list plus SameSite=Lax cookies are the CSRF boundary. Use HTTPS and a reverse proxy in production; `secure` cookies are enabled when `NODE_ENV=production`.
+- SQLite is local and single-writer; for multi-instance production, move to PostgreSQL/MySQL and make rate limiting and session storage shared. See §9.4.
 
 ## 6. Progress, XP, and streaks
 
@@ -141,14 +146,18 @@ Admin actions are audit-logged with the acting admin id, action, target, and JSO
 - `npm run preview` serves the production build with the `/api` proxy.
 - `vercel.json` configures the Vite build/headers; the API is not bundled into the Vercel static build in this repo, so a host that runs both the API and static files is needed for a single deployment. The current setup is local/Node-first.
 - The database is created/seeded on first run (`seed: true` by default in `buildApp`). Set `ADMIN_EMAIL` / `ADMIN_PASSWORD` in production; if `ADMIN_PASSWORD` is absent and `NODE_ENV=production`, a random password is generated and printed to the console (and the admin must be reset). `server/data/app.db` is local/generated and should be gitignored.
+- Environment variables: `PORT`, `DATABASE_PATH`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `PUBLIC_APP_URL` (used in dev mail links), `ALLOWED_ORIGINS` (comma-separated; defaults include the Vite dev/preview ports), `ALLOW_DEV_MAIL=0` to disable the dev mail outbox, and `MAIL_LOG=0` to suppress mail body logging.
+- **9.4 Multi-instance and PostgreSQL boundary.** The current runtime is a single Node process: sessions live in SQLite, rate-limit counters and the hourly cleanup timer live in a per-process `Map`/`setInterval`, and the app assumes one writer. For more than one instance, move the database to PostgreSQL/MySQL, move rate-limit counters to Redis or a shared table, and use a shared session store or signed/rotating cookies. The schema is intentionally plain SQL, but it is not an automatic migration path: `node:sqlite` statements, `PRAGMA` usage, and the `ALTER TABLE ... ADD COLUMN` bootstrap migrations in `createDb` need an explicit migration tool (for example Drizzle/Prisma/Knex) and a database-specific dialect layer. Treat the SQLite file as a development/single-instance artifact, not a production data layer. Back up the SQLite file before any schema change; do not run two API instances against the same SQLite file on a network filesystem.
+- **9.5 Verification.** `npm test` covers the API, simulator, i18n, progress, and content-coverage units. `npm run test:e2e` starts an isolated API on 3101 and Vite on 5174 with a temporary database, then runs the Playwright learner/admin flow (signup, enroll, lesson quiz, lesson completion, Hindi, prerequisite locking, guided code lab, admin console). The Playwright suite is committed and does not reuse the local development database.
 
 ## 10. Known limits / deliberate choices
 
-- SQLite is fine for a single instance and small teams, not horizontal scaling.
+- SQLite is fine for a single instance and small teams, not horizontal scaling. See §9.4 for the multi-instance/Postgres boundary.
 - Rate limiting is in-process; multiple workers/instances need a shared store.
-- No refresh-token rotation; sessions expire after 30 days and are invalidated on logout/deactivation. A stolen cookie is valid until expiry.
-- No email verification, password reset, or email delivery in this build.
+- No refresh-token rotation; sessions expire after 30 days and are invalidated on logout/deactivation/reset. A stolen cookie is valid until expiry.
+- Email verification is enforced before login in production; in development it is not enforced so local/E2E flows can proceed. Password reset and verification tokens are single-use and expire.
 - Progress sync is best-effort for legacy local actions; the course completion API is authoritative for course lessons.
-- The lesson content is authored in English; Hindi covers the app chrome and new surfaces. Full content translation is a content task, not a code flag.
-- The custom simulator is educational and not a replacement for a real quantum simulator/hardware backend.
-- The admin UI has no full user deletion (only deactivation and progress reset); deletion would need a product decision about audit/foreign keys.
+- Default course/module/lesson content is Hindi. Admin-authored lessons can include optional Hindi fields (`titleHi`, `summaryHi`, `bodyHi`, `exerciseHi`); if they are omitted, English is shown. Full translation of every admin-authored item is a content task, not a code flag.
+- The custom simulator is educational and not a replacement for a real quantum simulator/hardware backend. The guided Code Lab uses the local simulator for expected-output checks and exports Qiskit code; it does not execute Qiskit or call a backend.
+- Only three lessons have graded quizzes (`foundations-1-1`, `foundations-1-2`, and `gates-1-1`); other lessons do not require a quiz. Adding quizzes to every lesson is content work.
+- The admin UI supports archive/restore for courses and lessons and a progress reconciliation job; hard delete remains available for lessons/courses and is audited.

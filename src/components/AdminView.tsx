@@ -1,10 +1,12 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
+  Archive,
   BarChart3,
   BookOpen,
   Edit3,
   Plus,
   RefreshCw,
+  RotateCcw,
   Save,
   ShieldCheck,
   Trash2,
@@ -17,6 +19,7 @@ import {
   type AdminUser,
   type AuditEvent,
   type CourseDetail,
+  type Lesson,
 } from '../lib/api';
 import type { Language } from '../data/i18n';
 import { t } from '../data/i18n';
@@ -41,6 +44,7 @@ const emptyCourse: {
   icon: string;
   xpReward: number;
   published: boolean;
+  prerequisiteCourseIds: string[];
 } = {
   title: '',
   description: '',
@@ -49,6 +53,7 @@ const emptyCourse: {
   icon: '🧠',
   xpReward: 100,
   published: true,
+  prerequisiteCourseIds: [],
 };
 
 const emptyLesson = {
@@ -57,6 +62,10 @@ const emptyLesson = {
   summary: '',
   body: '',
   exercise: '',
+  titleHi: '',
+  summaryHi: '',
+  bodyHi: '',
+  exerciseHi: '',
   labId: '',
   xp: 20,
   published: true,
@@ -142,6 +151,7 @@ export const AdminView: React.FC<AdminViewProps> = ({ lang, onBack }) => {
         icon: data.course.icon,
         xpReward: data.course.xpReward,
         published: data.course.published,
+        prerequisiteCourseIds: data.course.prerequisiteCourseIds ?? [],
       });
       setLessonForm((prev) => ({ ...prev, moduleId: data.modules[0]?.id ?? '' }));
     } catch (err) {
@@ -160,6 +170,7 @@ export const AdminView: React.FC<AdminViewProps> = ({ lang, onBack }) => {
         icon: courseForm.icon,
         xpReward: courseForm.xpReward,
         published: courseForm.published,
+        prerequisiteCourseIds: courseForm.prerequisiteCourseIds,
       }),
       t(lang, 'courseUpdated'),
     );
@@ -182,6 +193,7 @@ export const AdminView: React.FC<AdminViewProps> = ({ lang, onBack }) => {
         icon: courseForm.icon,
         xpReward: courseForm.xpReward,
         published: courseForm.published,
+        prerequisiteCourseIds: courseForm.prerequisiteCourseIds,
       }),
       t(lang, 'courseCreated'),
     );
@@ -205,13 +217,22 @@ export const AdminView: React.FC<AdminViewProps> = ({ lang, onBack }) => {
         summary: lessonForm.summary,
         body: lessonForm.body,
         exercise: lessonForm.exercise,
+        titleHi: lessonForm.titleHi,
+        summaryHi: lessonForm.summaryHi,
+        bodyHi: lessonForm.bodyHi,
+        exerciseHi: lessonForm.exerciseHi,
         labId: lessonForm.labId || null,
         xp: lessonForm.xp,
         published: lessonForm.published,
       }),
       t(lang, 'lessonCreated'),
     );
-    setLessonForm((prev) => ({ ...prev, title: '', summary: '', body: '', exercise: '', labId: '' }));
+    setLessonForm((prev) => ({
+      ...prev,
+      title: '', summary: '', body: '', exercise: '',
+      titleHi: '', summaryHi: '', bodyHi: '', exerciseHi: '',
+      labId: '',
+    }));
     const data = await api.adminCourse(detailCourseId);
     setDetail(data);
     setCourses(await api.adminCourses().then((res) => res.courses));
@@ -232,6 +253,30 @@ export const AdminView: React.FC<AdminViewProps> = ({ lang, onBack }) => {
     if (detail) {
       setDetail(await api.adminCourse(detailCourseId!));
     }
+  }
+
+  async function toggleLessonArchive(lesson: Lesson, archived: boolean) {
+    if (archived && !window.confirm(t(lang, 'archiveLessonConfirm'))) return;
+    await run(
+      () => api.adminUpdateLesson(lesson.id, { archived }),
+      archived ? t(lang, 'lessonArchived') : t(lang, 'lessonRestored'),
+    );
+    if (detail) {
+      setDetail(await api.adminCourse(detailCourseId!));
+    }
+    setCourses(await api.adminCourses().then((res) => res.courses));
+  }
+
+  async function toggleCourseArchive(id: string, archived: boolean) {
+    if (archived && !window.confirm(t(lang, 'archiveCourseConfirm'))) return;
+    await run(
+      () => api.adminUpdateCourse(id, { archived }),
+      archived ? t(lang, 'courseArchived') : t(lang, 'courseRestored'),
+    );
+    if (detailCourseId === id) {
+      setDetail(await api.adminCourse(id));
+    }
+    setCourses(await api.adminCourses().then((res) => res.courses));
   }
 
   async function updateUser(user: AdminUser, patch: { role?: 'learner' | 'admin'; isActive?: boolean; name?: string }) {
@@ -449,7 +494,10 @@ export const AdminView: React.FC<AdminViewProps> = ({ lang, onBack }) => {
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     <div>
                       <h3 className="text-lg font-black">{t(lang, 'editCourse')}</h3>
-                      <p className="text-xs opacity-60">{detail.course.title}</p>
+                      <p className="text-xs opacity-60">
+                        {detail.course.title}
+                        {detail.course.archived && <span className="ml-2 rounded-full bg-rose-400/10 px-2 py-0.5 text-[10px] font-bold text-rose-200">{t(lang, 'archived')}</span>}
+                      </p>
                     </div>
                     <button
                       type="button"
@@ -471,6 +519,19 @@ export const AdminView: React.FC<AdminViewProps> = ({ lang, onBack }) => {
                         <option value="beginner">{t(lang, 'levelBeginner')}</option>
                         <option value="intermediate">{t(lang, 'levelIntermediate')}</option>
                         <option value="advanced">{t(lang, 'levelAdvanced')}</option>
+                      </select>
+                    </label>
+                    <label className="space-y-1 text-xs font-bold md:col-span-2">
+                      {t(lang, 'prerequisiteCourses')}
+                      <select
+                        multiple
+                        value={courseForm.prerequisiteCourseIds}
+                        onChange={(e) => setCourseForm({ ...courseForm, prerequisiteCourseIds: Array.from(e.target.selectedOptions, (option) => option.value) })}
+                        className="w-full min-h-[76px] px-3 py-2 rounded-xl bg-white/5 border border-white/10 text-xs"
+                      >
+                        {courses.filter((item) => item.id !== detailCourseId).map((item) => (
+                          <option key={item.id} value={item.id} className="bg-[#101713] text-white">{item.title}</option>
+                        ))}
                       </select>
                     </label>
                     <label className="space-y-1 text-xs font-bold">
@@ -497,6 +558,14 @@ export const AdminView: React.FC<AdminViewProps> = ({ lang, onBack }) => {
                   <div className="flex flex-wrap gap-2">
                     <button type="button" disabled={busy} onClick={() => void saveCourse()} className="btn-amber inline-flex items-center gap-2 px-4 py-2 text-xs">
                       <Save size={14} /> {t(lang, 'save')}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => void toggleCourseArchive(detailCourseId, !detail.course.archived)}
+                      className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/5 px-4 py-2 text-xs font-bold disabled:opacity-50"
+                    >
+                      {detail.course.archived ? <><RotateCcw size={14} /> {t(lang, 'restoreCourse')}</> : <><Archive size={14} /> {t(lang, 'archiveCourse')}</>}
                     </button>
                     <button type="button" disabled={busy} onClick={() => void deleteCourse(detailCourseId)} className="inline-flex items-center gap-2 rounded-full border border-rose-400/40 px-4 py-2 text-xs font-bold text-rose-200">
                       <Trash2 size={14} /> {t(lang, 'deleteCourse')}
@@ -529,6 +598,26 @@ export const AdminView: React.FC<AdminViewProps> = ({ lang, onBack }) => {
                         {t(lang, 'lessonExerciseLabel')}
                         <input value={lessonForm.exercise} onChange={(e) => setLessonForm({ ...lessonForm, exercise: e.target.value })} className="w-full px-3 py-2 rounded-xl bg-white/5 border border-white/10 text-xs" />
                       </label>
+                      <div className="md:col-span-2 border-t border-white/10 pt-3">
+                        <p className="text-[10px] font-black uppercase tracking-wide text-amber-200/80">{t(lang, 'hindiOptional')}</p>
+                        <p className="text-[10px] opacity-60">{t(lang, 'hindiOptionalHint')}</p>
+                      </div>
+                      <label className="space-y-1 text-xs font-bold">
+                        {t(lang, 'hindiTitleLabel')}
+                        <input value={lessonForm.titleHi} onChange={(e) => setLessonForm({ ...lessonForm, titleHi: e.target.value })} className="w-full px-3 py-2 rounded-xl bg-white/5 border border-white/10 text-xs" />
+                      </label>
+                      <label className="space-y-1 text-xs font-bold">
+                        {t(lang, 'hindiSummaryLabel')}
+                        <input value={lessonForm.summaryHi} onChange={(e) => setLessonForm({ ...lessonForm, summaryHi: e.target.value })} className="w-full px-3 py-2 rounded-xl bg-white/5 border border-white/10 text-xs" />
+                      </label>
+                      <label className="space-y-1 text-xs font-bold md:col-span-2">
+                        {t(lang, 'hindiBodyLabel')}
+                        <textarea value={lessonForm.bodyHi} onChange={(e) => setLessonForm({ ...lessonForm, bodyHi: e.target.value })} rows={4} className="w-full px-3 py-2 rounded-xl bg-white/5 border border-white/10 text-xs" />
+                      </label>
+                      <label className="space-y-1 text-xs font-bold md:col-span-2">
+                        {t(lang, 'hindiExerciseLabel')}
+                        <input value={lessonForm.exerciseHi} onChange={(e) => setLessonForm({ ...lessonForm, exerciseHi: e.target.value })} className="w-full px-3 py-2 rounded-xl bg-white/5 border border-white/10 text-xs" />
+                      </label>
                       <label className="space-y-1 text-xs font-bold">
                         {t(lang, 'lessonLabLabel')}
                         <input value={lessonForm.labId} placeholder="circuit" onChange={(e) => setLessonForm({ ...lessonForm, labId: e.target.value })} className="w-full px-3 py-2 rounded-xl bg-white/5 border border-white/10 text-xs" />
@@ -552,16 +641,28 @@ export const AdminView: React.FC<AdminViewProps> = ({ lang, onBack }) => {
                         <div key={lesson.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-xs">
                           <span>
                             <strong className="font-semibold">{lesson.title}</strong>
+                            {lesson.titleHi && <span className="ml-2 rounded-full bg-amber-400/10 px-1.5 py-0.5 text-[10px] font-bold text-amber-200">HI</span>}
+                            {lesson.archived && <span className="ml-2 rounded-full bg-rose-400/10 px-1.5 py-0.5 text-[10px] font-bold text-rose-200">{t(lang, 'archived')}</span>}
                             <span className="opacity-60 ml-2">{lesson.xp} XP • {lesson.published ? t(lang, 'published') : t(lang, 'draft')}</span>
                           </span>
-                          <button
-                            type="button"
-                            disabled={busy}
-                            onClick={() => void deleteLesson(lesson.id)}
-                            className="rounded-full border border-rose-400/30 px-2.5 py-1 text-[10px] font-bold text-rose-200"
-                          >
-                            {t(lang, 'deleteLesson')}
-                          </button>
+                          <div className="flex flex-wrap gap-1.5">
+                            <button
+                              type="button"
+                              disabled={busy}
+                              onClick={() => void toggleLessonArchive(lesson, !lesson.archived)}
+                              className="rounded-full border border-white/10 bg-white/5 px-2.5 py-1 text-[10px] font-bold disabled:opacity-50"
+                            >
+                              {lesson.archived ? <span className="inline-flex items-center gap-1"><RotateCcw size={11} /> {t(lang, 'restoreLesson')}</span> : <span className="inline-flex items-center gap-1"><Archive size={11} /> {t(lang, 'archiveLesson')}</span>}
+                            </button>
+                            <button
+                              type="button"
+                              disabled={busy}
+                              onClick={() => void deleteLesson(lesson.id)}
+                              className="rounded-full border border-rose-400/30 px-2.5 py-1 text-[10px] font-bold text-rose-200"
+                            >
+                              {t(lang, 'deleteLesson')}
+                            </button>
+                          </div>
                         </div>
                       ))}
                     </div>
@@ -590,6 +691,7 @@ export const AdminView: React.FC<AdminViewProps> = ({ lang, onBack }) => {
                         <span className={`px-2 py-1 rounded-full text-[10px] font-bold ${course.published ? 'bg-emerald-500/15 text-emerald-200' : 'bg-white/5'}`}>
                           {course.published ? t(lang, 'published') : t(lang, 'draft')}
                         </span>
+                        {course.archived && <span className="px-2 py-1 rounded-full text-[10px] font-bold bg-rose-400/10 text-rose-200">{t(lang, 'archived')}</span>}
                       </div>
                       <div className="flex flex-wrap gap-2">
                         <button type="button" onClick={() => void openCourse(course.id)} className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/5 px-3 py-2 text-xs font-bold">
@@ -602,6 +704,14 @@ export const AdminView: React.FC<AdminViewProps> = ({ lang, onBack }) => {
                           className="rounded-full border border-white/10 bg-white/5 px-3 py-2 text-xs font-bold disabled:opacity-50"
                         >
                           {course.published ? t(lang, 'unpublish') : t(lang, 'publish')}
+                        </button>
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={() => void toggleCourseArchive(course.id, !course.archived)}
+                          className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/5 px-3 py-2 text-xs font-bold disabled:opacity-50"
+                        >
+                          {course.archived ? <><RotateCcw size={13} /> {t(lang, 'restoreCourse')}</> : <><Archive size={13} /> {t(lang, 'archiveCourse')}</>}
                         </button>
                         <button
                           type="button"

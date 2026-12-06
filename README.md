@@ -20,6 +20,9 @@ The new course/account layer uses an Express + SQLite API; the original interact
   - **Quantum Chemistry & Materials** — molecular Hamiltonians, fermion-to-qubit mappings, VQE, materials simulation, QML caveats.
 - Filter by level, search by title/topic/description, enroll, open a lesson, read the summary/body/exercise, open a linked lab, and mark the lesson complete.
 - Course completion is tracked per enrollment; all published lessons completed marks the enrollment completed and awards the lesson XP.
+- Intermediate/advanced courses declare prerequisites. Enrollment is gated server-side (403 with missing prerequisite IDs) and the catalog/detail UI locks the course until those courses are completed.
+- Lessons with a server-owned quiz must pass it before completion; correct indices are never sent to the client. The learner UI shows questions, per-question explanations, and a passed state.
+- **Guided Code Lab** — run three local circuits (superposition, Bell pair, phase kickback), compare probabilities with the expected output, and copy the generated Qiskit. A real backend run remains a next step.
 
 ### Keep a real account and streak
 - Sign up / log in / log out with bcrypt-hashed passwords and httpOnly, SameSite session cookies.
@@ -30,9 +33,10 @@ The new course/account layer uses an Express + SQLite API; the original interact
 
 ### Manage the site as an admin
 - Admin console with overview stats, users, enrollments, audit log, site settings, and course/lesson management.
-- Admin actions: rename users, promote/demote, activate/deactivate, reset learner progress, create/edit/publish/unpublish/delete courses and lessons, and update the announcement.
-- The last active admin cannot be demoted/deactivated; deactivating a user invalidates their existing sessions.
-- Admin mutations are written to an audit log.
+- Admin actions: rename users, promote/demote, activate/deactivate, reset or reconcile learner progress, create/edit/publish/unpublish/archive/restore courses and lessons, set course prerequisites, add optional Hindi lesson content, and update the announcement.
+- The last active admin cannot be demoted/deactivated; deactivating a user invalidates their existing sessions. Admin mutations are written to an audit log.
+- Password reset and email verification use single-use hashed tokens. Verification is required before login in production; development ships a local mail outbox (`/api/auth/dev/mail`, disabled by `ALLOW_DEV_MAIL=0`) so the flow is testable without an SMTP server.
+- Unsafe API requests with a foreign `Origin` are rejected; responses use security headers and a CSP. Session/rate-limit state is per-process, so multi-instance deployments need shared storage (see Deployment notes).
 
 ### Explore the original interactive lab
 - **Bloch Sphere** — drag to set a qubit state; apply gates; inspect θ/φ and the state vector.
@@ -45,8 +49,8 @@ The new course/account layer uses an Express + SQLite API; the original interact
 - **Scroll Lessons** — superposition, entanglement, interference, and measurement stories with mini-tasks.
 
 ### Hindi interface
-- The app shell, navigation, auth, courses/admin, home, settings, and progress surfaces are translated to Hindi; skill-tree nodes, badges, and level names have Hindi text.
-- Authored lesson bodies/exercises and some legacy tool explanations remain English. This is a content-translation boundary, not a rendering failure — the Settings page says so explicitly.
+- The app shell, navigation, auth, courses/admin, home, settings, progress, and the guided Code Lab are translated to Hindi; skill-tree nodes, badges, and level names have Hindi text.
+- The default 29-lesson catalog is fully Hindi in both languages. Admin-authored lessons are English unless optional Hindi fields are provided; some legacy tool explanations and Qiskit code text remain English. This is a content-translation boundary, not a rendering failure — the Settings page says so explicitly.
 - Translation is dictionary-based with `{name}` interpolation; a new Hindi content workflow can add `hi` fields per lesson without changing the API.
 
 ---
@@ -173,25 +177,26 @@ The API returns JSON. Auth cookies are httpOnly; the browser client uses `creden
 npm test
 npm run typecheck
 npm run build
+npm run test:e2e
 ```
 
-The current suite covers progress sanitization, challenge data, the quantum simulator, Hindi content coverage, the i18n dictionary, and the API: signup validation/login/admin protection, catalog levels, enrollment/lesson completion/enforcement, admin CRUD/site text, progress sanitization, and deactivated-session rejection. The latest recorded run is **31 tests passed**.
+The current suite covers progress sanitization, challenge data, the quantum simulator (including Hindi tutor-intent matching), Hindi content coverage, the i18n dictionary, and the API: signup verification/password-reset tokens, production verification gating, cross-origin/security headers, admin CRUD/site text, bilingual lesson fields, lesson archive/restore, prerequisite-gated enrollment, server-graded lesson quizzes, progress reconciliation, enrollment/lesson completion/enforcement, and deactivated-session rejection. The latest recorded run is **37 Vitest tests passed**.
 
-A browser smoke covered signup → Courses → enroll → lesson complete → Hindi Progress/Settings → admin Users/Courses. That smoke is not a committed Playwright suite; see `docs/PROGRESS.md` for the remaining E2E work.
+`npm run test:e2e` starts an isolated API on port 3101 and Vite on 5174 with a temporary database, then runs a committed Playwright flow: signup → enroll → lesson quiz → lesson complete → switch to Hindi, prerequisite locking, the guided code lab, and an admin sign-in/console check. It does not touch the local development database.
 
 ## Localization
 
 - `src/data/i18n.ts` holds the UI dictionaries; `t(lang, key, vars?)` returns the Hindi value, falls back to English, and supports `{name}` interpolation.
 - `src/data/contentHi.ts` holds the default Hindi course/module/lesson text, including full lesson bodies and exercises. `CoursesView` selects the Hindi content when `lang === 'hi'`; the UI dictionaries and `src/data/progress.ts` handle the remaining chrome, skill nodes, badges, and level names.
-- **Admin-authored content:** lessons created in the admin console are stored in English in the API. The default 29-lesson catalog is fully translated. Adding optional Hindi fields to the lesson data model/admin form would extend this to admin content; that is not in the current default content.
+- **Admin-authored content:** lessons created in the admin console can carry optional Hindi fields (`titleHi`, `summaryHi`, `bodyHi`, `exerciseHi`) in the admin form and API. If they are omitted, English is shown. The default 29-lesson catalog is fully translated in both languages, including bodies and exercises.
 
 ## Deployment notes
 
 - The API is a Node process; the client is a static Vite build. Serve both behind HTTPS (or run them on one host with `/api` reverse-proxied).
-- Use a managed Postgres/MySQL for multi-instance production; SQLite is single-file/single-writer. Make rate limiting and sessions shared if you run more than one API instance.
-- Set `ADMIN_EMAIL`/`ADMIN_PASSWORD`, use HTTPS so `secure` cookies work, and back up the database.
+- Use a managed Postgres/MySQL for multi-instance production; SQLite is single-file/single-writer. Move rate limiting and sessions to a shared store (Redis or shared tables) if you run more than one API instance. See `docs/ARCHITECTURE.md` §9.4 for the migration boundary.
+- Set `ADMIN_EMAIL`/`ADMIN_PASSWORD`, use HTTPS so `secure` cookies work, and back up the database. Set `PUBLIC_APP_URL` so dev/reset mail links point at the real frontend; set `ALLOWED_ORIGINS` for your frontend origin(s). `ALLOW_DEV_MAIL=0` disables the local mail outbox in any shared environment.
 - `vercel.json` contains CSP/security headers for the static build; it does not run the Express API, so use a host that can run both the API and static files (or deploy the API separately and point the client at it).
-- `server/data/app.db` is generated and gitignored; do not commit it. Seeding creates the admin and curriculum only when the courses table is empty.
+- `server/data/app.db` is generated and gitignored; do not commit it. Seeding creates the admin and curriculum only when the courses table is empty. The E2E suite uses a temporary database and never touches local data.
 
 ## Documentation
 
@@ -205,8 +210,8 @@ A browser smoke covered signup → Courses → enroll → lesson complete → Hi
 
 ## Known limits
 
-- Full lesson/exercise content is not yet translated to Hindi; the app chrome is.
-- No email verification/password reset, per-course prerequisites, auto-graded quizzes, or a committed Playwright suite.
-- SQLite is for a single instance; rate limiting/sessions are in-process.
+- Full translation of every admin-authored item is a content task; the default 29-lesson catalog is fully Hindi/English. The app chrome is translated, but the remaining legacy tool chrome is partially translated (see `docs/i18n-audit.md`).
+- Email verification is enforced in production; development allows unverified accounts for local/E2E flows. Password reset and verification tokens are single-use and expire.
+- SQLite is for a single instance; rate limiting, the cleanup timer, and sessions are per-process. Multi-instance deployments need shared Postgres/MySQL plus a shared rate-limit/session store.
 - The custom simulator is educational, not a replacement for a real quantum simulator/hardware backend.
-- The Qiskit export is a bridge, not a full transpiler/workflow.
+- The Qiskit export is a bridge, not a full transpiler/workflow; there is no hosted Python code execution yet.

@@ -15,7 +15,13 @@ CREATE TABLE IF NOT EXISTS users (
   language TEXT NOT NULL DEFAULT 'en' CHECK (language IN ('en','hi')),
   is_active INTEGER NOT NULL DEFAULT 1,
   created_at TEXT NOT NULL,
-  last_login_at TEXT
+  last_login_at TEXT,
+  email_verified INTEGER NOT NULL DEFAULT 1,
+  email_verified_at TEXT,
+  verification_token_hash TEXT,
+  verification_token_expires_at TEXT,
+  reset_token_hash TEXT,
+  reset_token_expires_at TEXT
 );
 
 CREATE TABLE IF NOT EXISTS sessions (
@@ -36,6 +42,7 @@ CREATE TABLE IF NOT EXISTS courses (
   icon TEXT NOT NULL DEFAULT '🧠',
   tint TEXT NOT NULL DEFAULT 'sky',
   xp_reward INTEGER NOT NULL DEFAULT 100,
+  prerequisite_course_ids TEXT NOT NULL DEFAULT '[]',
   published INTEGER NOT NULL DEFAULT 1,
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL
@@ -95,6 +102,16 @@ CREATE TABLE IF NOT EXISTS user_stats (
   updated_at TEXT NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS lesson_quiz_attempts (
+  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  lesson_id TEXT NOT NULL REFERENCES lessons(id) ON DELETE CASCADE,
+  passed INTEGER NOT NULL DEFAULT 0,
+  answers TEXT NOT NULL DEFAULT '{}',
+  attempts INTEGER NOT NULL DEFAULT 1,
+  updated_at TEXT NOT NULL,
+  PRIMARY KEY (user_id, lesson_id)
+);
+
 CREATE TABLE IF NOT EXISTS admin_audit_log (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   admin_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -111,6 +128,15 @@ CREATE TABLE IF NOT EXISTS site_settings (
   value TEXT NOT NULL,
   updated_at TEXT NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS mail_outbox (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  to_email TEXT NOT NULL,
+  subject TEXT NOT NULL,
+  body TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  opened_at TEXT
+);
 `;
 
 export function createDb(dbPath = path.join(__dirname, 'data', 'app.db')) {
@@ -118,6 +144,24 @@ export function createDb(dbPath = path.join(__dirname, 'data', 'app.db')) {
   const db = new DatabaseSync(dbPath);
   db.exec('PRAGMA foreign_keys = ON;');
   db.exec(SCHEMA);
+  // Lightweight migrations for local databases created before the bilingual/archive fields existed.
+  const columns = (table) => new Set(db.prepare(`PRAGMA table_info(${table})`).all().map((row) => row.name));
+  const addColumn = (table, name, ddl) => {
+    if (!columns(table).has(name)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${ddl}`);
+  };
+  addColumn('lessons', 'title_hi', "title_hi TEXT NOT NULL DEFAULT ''");
+  addColumn('lessons', 'summary_hi', "summary_hi TEXT NOT NULL DEFAULT ''");
+  addColumn('lessons', 'body_hi', "body_hi TEXT NOT NULL DEFAULT ''");
+  addColumn('lessons', 'exercise_hi', "exercise_hi TEXT NOT NULL DEFAULT ''");
+  addColumn('lessons', 'archived', 'archived INTEGER NOT NULL DEFAULT 0');
+  addColumn('courses', 'archived', 'archived INTEGER NOT NULL DEFAULT 0');
+  addColumn('courses', 'prerequisite_course_ids', "prerequisite_course_ids TEXT NOT NULL DEFAULT '[]'");
+  addColumn('users', 'email_verified', 'email_verified INTEGER NOT NULL DEFAULT 1');
+  addColumn('users', 'email_verified_at', 'email_verified_at TEXT');
+  addColumn('users', 'verification_token_hash', 'verification_token_hash TEXT');
+  addColumn('users', 'verification_token_expires_at', 'verification_token_expires_at TEXT');
+  addColumn('users', 'reset_token_hash', 'reset_token_hash TEXT');
+  addColumn('users', 'reset_token_expires_at', 'reset_token_expires_at TEXT');
   return db;
 }
 

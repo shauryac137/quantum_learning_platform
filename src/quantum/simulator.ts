@@ -682,6 +682,7 @@ export function explainCircuitForTutor(
   question: string,
 ): string {
   const qLower = question.toLowerCase();
+  const has = (...terms: string[]) => terms.some((term) => qLower.includes(term) || question.includes(term));
   const probs = getProbabilities(state);
   const activeStates = probs
     .map((p, i) => ({ p, label: formatBasis(i, numQubits) }))
@@ -693,7 +694,7 @@ export function explainCircuitForTutor(
     return `Your circuit is currently empty, so all ${numQubits} qubit${numQubits > 1 ? 's sit' : ' sits'} peacefully at |${'0'.repeat(numQubits)}⟩ (100% certain). Try dragging an H gate onto q0 to wake Qubi up into superposition!`;
   }
 
-  if (qLower.includes('50/50') || qLower.includes('split') || qLower.includes('superposition')) {
+  if (has('50/50', 'split', 'superposition', 'सुपरपोज़िशन', 'आधा-आधा')) {
     const maxProb = activeStates.reduce((max, state) => Math.max(max, state.p), 0);
     const isSplit = activeStates.length > 1 && maxProb < 0.995;
     if (isSplit) {
@@ -705,14 +706,14 @@ export function explainCircuitForTutor(
     return `Your current circuit is deterministic: |${activeStates[0]?.label ?? '0'}⟩ 100% of the time, so there is no 50/50 split to explain. Later gates (or a changed gate order) can undo the superposition—check the full circuit.`;
   }
 
-  if (qLower.includes('entangl') || qLower.includes('link') || qLower.includes('bell')) {
+  if (has('entangl', 'link', 'bell', 'एंटैंगलमेंट', 'बेल')) {
     if (entangled) {
       return `Yes! Your qubits are genuinely entangled. A CNOT or CZ gate linked a qubit that was already in superposition to another qubit, so they now behave like one shared coin toss (${activeStates.map((s) => `|${s.label}⟩`).join(' & ')}).`;
     }
     return `Not yet! To entangle two qubits, you need BOTH: (1) put one qubit into superposition (e.g., H on q0) AND (2) link them with a two-qubit gate like CNOT or CZ.`;
   }
 
-  if (qLower.includes('phase') || qLower.includes('rz') || qLower.includes('z gate') || qLower.includes('color')) {
+  if (has('phase', 'rz', 'z gate', 'color', 'फेज़')) {
     return `Phase is like the hidden angle of a spinning wave! Gates like Z, S, T, or RZ don't change the bar heights directly, which is why the probabilities stay the same—but the color wheel turns! When you follow up with another H gate, that hidden phase controls whether waves cancel out or boost each other (interference).`;
   }
 

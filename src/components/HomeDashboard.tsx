@@ -1,5 +1,5 @@
 import React from 'react';
-import { Flame, Compass, Cpu, Link2, Sparkles, ShieldAlert, Trophy, GraduationCap } from 'lucide-react';
+import { Flame, Compass, Cpu, Link2, Sparkles, ShieldAlert, Trophy, GraduationCap, Code2 } from 'lucide-react';
 import { QubiMascot } from './QubiMascot';
 import { LessonCard } from './LessonCard';
 import { ProgressBar } from './ProgressBar';
@@ -17,7 +17,8 @@ export type PageId =
   | 'circuit'
   | 'entanglement'
   | 'algorithms'
-  | 'challenges'
+    | 'codelab'
+    | 'challenges'
   | 'noise'
   | 'progress'
   | 'glossary'
@@ -48,7 +49,8 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({ lang, progress, on
     { id: 'circuit', label: 'Circuit Lab', labelHi: 'सर्किट लैब', desc: 'Drag & drop gates', descHi: 'गेट्स खींचें और डालें', icon: <Cpu size={18} />, tint: 'tint-butter' },
     { id: 'entanglement', label: 'Entanglement', labelHi: 'एंटैंगलमेंट', desc: 'Bell pair experiments', descHi: 'बेल जोड़ा प्रयोग', icon: <Link2 size={18} />, tint: 'tint-lavender' },
     { id: 'algorithms', label: 'Algorithms', labelHi: 'एल्गोरिदम', desc: "Grover, Deutsch-Jozsa, Shor's", descHi: 'ग्रोवर, ड्यू-जोज़ा, शोर', icon: <Sparkles size={18} />, tint: 'tint-peach' },
-    { id: 'challenges', label: 'Challenges', labelHi: 'चुनौतियाँ', desc: 'Puzzles & star ratings', descHi: 'पहेलियाँ और तारा रेटिंग', icon: <Trophy size={18} />, tint: 'tint-butter' },
+        { id: 'codelab', label: 'Code Lab', labelHi: 'कोड लैब', desc: 'Guided Qiskit checks', descHi: 'गाइडेड Qiskit जाँच', icon: <Code2 size={18} />, tint: 'tint-sky' },
+        { id: 'challenges', label: 'Challenges', labelHi: 'चुनौतियाँ', desc: 'Puzzles & star ratings', descHi: 'पहेलियाँ और तारा रेटिंग', icon: <Trophy size={18} />, tint: 'tint-butter' },
     { id: 'noise', label: 'Noise Simulator', labelHi: 'शोर सिम्युलेटर', desc: 'Pauli & QEC demo', descHi: 'पॉली और QEC डेमो', icon: <ShieldAlert size={18} />, tint: 'tint-sky' },
   ];
 

@@ -260,3 +260,16 @@ The app also has:
 - The app's 29 course lessons are short, conceptual, and interactive; they are not a substitute for a full textbook, a Qiskit/Qiskit-like lab, or hardware experience.
 - Some external courses are paid or account-gated; the links are references, not endorsements of price or availability.
 - "Everything taught in quantum" is too large for one document. The useful output is a defensible spine plus a map of where to go deeper.
+
+## 11. Curriculum expansion decision (2026-12-06)
+
+**Decision: keep the shipped catalog at 6 courses / 29 lessons for this pass and treat the 51-lesson target as a separate content-production milestone.**
+
+Rationale:
+
+- The shipped catalog is complete, tested, and covers beginner, intermediate, and advanced topics across six courses. Expanding it without new assessments, translations, and admin review would add surface area faster than learning value.
+- The 51-lesson map in [`quantum-curriculum-full.md`](quantum-curriculum-full.md) is a research/planning artifact, not a shipped requirement. It is the right place to sequence additions when capacity exists.
+- The highest-value next content additions are prerequisites (linear algebra), algorithm labs, and QEC depth — not a uniform increase in lesson count.
+- Any expansion should follow the same `server/curriculum.json` shape, include Hindi default content or explicit English fallback, update the admin/lesson coverage test, and be verified end to end before it is counted as done.
+
+**If the project expands later:** add modules/lessons in small batches, keep the 29-lesson smoke path stable, update `docs/PROGRESS.md` and the activity log, and add a coverage test for the new default content. Do not label the 51-lesson target as shipped until the catalog, tests, and docs all reflect it.

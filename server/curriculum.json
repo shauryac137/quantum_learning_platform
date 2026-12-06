@@ -65,7 +65,8 @@
             }
           ]
         }
-      ]
+      ],
+      "prerequisiteCourseIds": []
     },
     {
       "id": "gates-circuits",
@@ -132,7 +133,8 @@
             }
           ]
         }
-      ]
+      ],
+      "prerequisiteCourseIds": []
     },
     {
       "id": "algorithms",
@@ -219,6 +221,10 @@
             }
           ]
         }
+      ],
+      "prerequisiteCourseIds": [
+        "foundations",
+        "gates-circuits"
       ]
     },
     {
@@ -296,6 +302,9 @@
             }
           ]
         }
+      ],
+      "prerequisiteCourseIds": [
+        "gates-circuits"
       ]
     },
     {
@@ -390,6 +399,10 @@
             }
           ]
         }
+      ],
+      "prerequisiteCourseIds": [
+        "entanglement-communication",
+        "foundations"
       ]
     },
     {
@@ -457,6 +470,9 @@
             }
           ]
         }
+      ],
+      "prerequisiteCourseIds": [
+        "foundations"
       ]
     }
   ]

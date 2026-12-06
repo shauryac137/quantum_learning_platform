@@ -132,12 +132,34 @@ The user asked for four things:
 - Added `docs/i18n-audit.md` with the recommended architecture (i18next vs the current typed dictionary), prioritized component inventory, content-vs-symbolic guidance, pitfalls, and the suggested first-pass order.
 - Verified: typecheck clean; **31 tests passed** (28 + 3 i18n dictionary tests); production build passed. The remaining large gap is the component-level tool chrome and the English-only search/tutor intent matching, documented in `docs/i18n-audit.md`.
 
+## Phase 12 — Admin bilingual content, account recovery, hardening, and committed E2E
+
+- **Admin bilingual content:** extended the lesson entity and admin form with optional `titleHi`, `summaryHi`, `bodyHi`, and `exerciseHi`; the API serializes them and the Hindi reader prefers them over the English fallback. Added archive/restore for courses and lessons (soft delete; hidden from public catalog/detail/learner progress totals) while keeping audited hard delete. Added `POST /api/admin/users/:id/reconcile`, which recomputes XP from completed lessons, quizzes, and puzzle stars using the canonical reward tables, and exposed it in the admin console.
+- **Account recovery and verification:** added `email_verified` / verification-token columns, single-use 24-hour verification tokens, 60-minute reset tokens, session revocation on password change, and production-gated verification before login. Added a `mail_outbox` dev transport plus `/api/auth/dev/mail` (disabled in production or with `ALLOW_DEV_MAIL=0`), resend-verification, and a reset-password flow. The auth UI now supports `#/auth?mode=reset&token=...` and `mode=verify` token panels, a “Forgot password?” link, and a dev reset link.
+- **Hardening and operations:** added origin allow-list checks for unsafe `/api` requests, CSP/security headers in Express (production vs dev Vite HMR), hourly session and rate-limit cleanup, and documented the multi-instance/Postgres migration boundary. Added `ALLOWED_ORIGINS`, `PUBLIC_APP_URL`, `ALLOW_DEV_MAIL`, and `MAIL_LOG` documentation.
+- **Search and tutor intents:** added Hindi aliases to the header search routing (courses, lessons, Bloch, circuit, entanglement, algorithms, noise, challenges, progress, settings, glossary) and to the rule-based Qubi tutor for superposition, entanglement, and phase questions. Added a simulator test for Hindi tutor intent matching.
+- **Committed E2E:** added `@playwright/test`, `playwright.config.ts`, and `tests/e2e/user-flow.spec.ts`. The suite starts an isolated API (3101) and Vite (5174) with a temporary database and covers learner signup → enroll → lesson complete → Hindi, plus admin sign-in and console access. Added `npm run test:e2e`.
+- **Curriculum decision:** documented that the shipped catalog remains 6 courses / 29 lessons; the 51-lesson map is a separate content-production milestone. Rationale and a later-expansion checklist are in `docs/quantum-curriculum.md` §11.
+- **Docs:** updated README, PROGRESS, ARCHITECTURE, and this activity log with the new behavior, env vars, multi-instance/Postgres boundary, and verification commands.
+
+Verification: `npm run typecheck` clean; **35 Vitest tests passed** (was 31); **2 Playwright E2E tests passed**; `npm run build` passed. The full admin/account/security/E2E work is committed separately after the final run.
+
+## Phase 13 — Course prerequisites, graded lesson quizzes, and guided Code Lab
+
+- **Prerequisites:** added `prerequisite_course_ids` to the `courses` table (schema + migration), seeded the six courses with learning-path dependencies (`algorithms` requires Foundations + Gates; `Entanglement` requires Gates; `Error Correction` requires Entanglement + Foundations; `Chemistry` requires Foundations), and backfilled existing databases only when the column is empty. Enrollment now validates prerequisites server-side and returns 403 with `missingPrerequisites`. `publicCourse` exposes the IDs; the catalog/detail UI shows locked state and prerequisite titles. Admin course forms can set multiple prerequisites.
+- **Lesson quizzes:** added a server-owned `server/lessonQuizzes.js` for three lessons (`foundations-1-1`, `foundations-1-2`, `gates-1-1`), a `lesson_quiz_attempts` table, `GET /api/lessons/:id/quiz` (questions without correct indices) and `POST /api/lessons/:id/quiz/attempt` (server grading, attempts, explanations). `/api/lessons/:id/complete` returns 409 `quizRequired` until a passing attempt exists. The learner UI fetches the quiz, renders radios, shows explanations for misses, and enables Mark complete only after a pass. Tests cover the blocked completion, wrong attempt, passing attempt, and successful completion.
+- **Guided Code Lab:** added `CodeLabView` with three local circuits (superposition, Bell pair, phase kickback), live probability checks, expected-output pass/fail, a Run check toggle, copied Qiskit via the existing `exportToQiskit`, and a page in the nav/home tool grid. Added Hindi navigation labels and search routing for `qiskit`/`Code Lab`.
+- **E2E:** updated the learner flow to solve the first lesson quiz before completing it; added a test that verifies prerequisite locking and runs the code lab. The suite now has 3 tests.
+- **Docs:** updated README, PROGRESS, ARCHITECTURE (data model/API/limits), and this log.
+
+Verification: `npm run typecheck` clean; **37 Vitest tests passed** (was 36); **3 Playwright E2E tests passed**; production build passed.
+
 ## Verification snapshot
 
-- `npm test` → 31 passed.
+- `npm test` → 37 passed.
 - `npm run typecheck` → clean.
 - `npm run build` → passed (Vite build successful).
-- Browser E2E → signup/login, enroll, lesson complete, Hindi UI, progress, admin users/courses.
+- Browser E2E → 3 passed: signup/login, enroll, lesson quiz/complete, Hindi UI, prerequisite lock, guided code lab, admin users/courses.
 - Docs: `README.md`, `docs/ARCHITECTURE.md`, `docs/DECISIONS.md`, `docs/PROGRESS.md`, `docs/quantum-curriculum.md`, `docs/ACTIVITY_LOG.md`, `docs/PROJECT_LOG.md`.
 
 ## How to keep this log current
