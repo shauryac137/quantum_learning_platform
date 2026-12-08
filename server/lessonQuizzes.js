@@ -1,9 +1,11 @@
+import { LESSON_QUIZ_BANK } from './lessonQuizBank.js';
+
 /**
  * Lesson quizzes are server-owned so learners cannot self-report a passing
  * answer. Each entry has two multiple-choice questions; the API returns the
  * questions without correct indices and grades submissions server-side.
  */
-export const LESSON_QUIZZES = {
+const EXISTING_LESSON_QUIZZES = {
   'foundations-1-1': {
     quizId: 'lesson-foundations-1-1',
     questions: [
@@ -62,6 +64,8 @@ export const LESSON_QUIZZES = {
     ],
   },
 };
+
+export const LESSON_QUIZZES = { ...EXISTING_LESSON_QUIZZES, ...LESSON_QUIZ_BANK };
 
 export function getLessonQuiz(lessonId) {
   return LESSON_QUIZZES[lessonId] ?? null;

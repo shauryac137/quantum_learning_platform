@@ -27,6 +27,7 @@ import { AuthView } from './components/AuthView';
 import { BlochSphere } from './components/BlochSphere';
 import { ChallengesView } from './components/ChallengesView';
 import { CodeLabView } from './components/CodeLabView';
+import { CourseBookView } from './components/CourseBookView';
 import { CircuitCanvas } from './components/CircuitCanvas';
 import { CoursesView } from './components/CoursesView';
 import { EntanglementPlayground } from './components/EntanglementPlayground';
@@ -270,6 +271,7 @@ export function App() {
     const [enrollments, setEnrollments] = useState<Enrollment[]>([]);
     const [catalog, setCatalog] = useState<CourseSummary[]>([]);
     const [selectedCourseId, setSelectedCourseId] = useState<string | null>(null);
+    const [courseBookCourseId, setCourseBookCourseId] = useState<string | null>(null);
           const [pendingCourseId, setPendingCourseId] = useState<string | null>(null);
           const authParams = new URLSearchParams(typeof window === 'undefined' ? '' : (window.location.hash.split('?')[1] ?? ''));
           const initialTokenMode = authParams.get('mode');
@@ -635,7 +637,8 @@ export function App() {
     setEnrollments([]);
     setProgress(guestProgress);
     setSelectedCourseId(null);
-    setPendingCourseId(null);
+        setCourseBookCourseId(null);
+        setPendingCourseId(null);
     setPage('home');
     setInLanding(false);
   };
@@ -871,24 +874,31 @@ export function App() {
                                   transition={{ duration: 0.18 }}
                                 >
                                       <h1 className="sr-only">{pageTitle}</h1>
-                                                                            {page === 'courses' && (
-                                                                              <CoursesView
-                                                                                lang={lang}
-                                                                                user={user}
-                                                                                catalog={catalog}
-                                                                                enrollments={enrollments}
-                                                                                progress={progress}
-                                                                                selectedCourseId={selectedCourseId}
-                                                                                onSelectCourse={setSelectedCourseId}
-                                                                                onEnroll={handleEnroll}
-                                                                                onLessonComplete={handleLessonComplete}
-                                                                                onRequireLogin={(courseId) => {
-                                                                                  setPendingCourseId(courseId);
-                                                                                  setPage('auth');
-                                                                                }}
-                                                                                onNavigate={setPage}
-                                                                              />
-                                                                            )}
+                                                                            {courseBookCourseId ? (
+                                                                                                                                                          <CourseBookView
+                                                                                                                                                            courseId={courseBookCourseId}
+                                                                                                                                                            lang={lang}
+                                                                                                                                                            onBack={() => setCourseBookCourseId(null)}
+                                                                                                                                                          />
+                                                                                                                                                        ) : page === 'courses' && (
+                                                                                                                                                          <CoursesView
+                                                                                                                                                            lang={lang}
+                                                                                                                                                            user={user}
+                                                                                                                                                            catalog={catalog}
+                                                                                                                                                            enrollments={enrollments}
+                                                                                                                                                            progress={progress}
+                                                                                                                                                            selectedCourseId={selectedCourseId}
+                                                                                                                                                            onSelectCourse={setSelectedCourseId}
+                                                                                                                                                            onEnroll={handleEnroll}
+                                                                                                                                                            onLessonComplete={handleLessonComplete}
+                                                                                                                                                            onRequireLogin={(courseId) => {
+                                                                                                                                                              setPendingCourseId(courseId);
+                                                                                                                                                              setPage('auth');
+                                                                                                                                                            }}
+                                                                                                                                                            onNavigate={setPage}
+                                                                                                                                                                                                                                            onOpenCourseBook={(id) => setCourseBookCourseId(id)}
+                                                                                                                                                                                                                                          />
+                                                                                                                                                        )}
 
                                                                             {page === 'admin' &&
                                                                               (user?.role === 'admin' ? (

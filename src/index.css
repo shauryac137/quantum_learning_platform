@@ -189,3 +189,67 @@ a:focus-visible {
   outline: 2.5px solid #ffa726;
   outline-offset: 2px;
 }
+
+/* Study-pack / print surfaces */
+.no-print { display: initial; }
+.print-only { display: none; }
+.paper-page { break-inside: auto; }
+.answer-key-page { break-before: page; }
+.print-page { break-inside: avoid; }
+.print-block { display: none; }
+.lesson-book-article { break-before: page; break-inside: auto; }
+.lesson-book-article:first-of-type { break-before: auto; }
+.worksheet-line {
+  display: block;
+  border-bottom: 1px solid rgba(30, 42, 38, 0.28);
+  height: 1.75rem;
+}
+
+@media print {
+  :root,
+  [data-theme='dark'] {
+    --sage-bg-1: #ffffff;
+    --sage-bg-2: #ffffff;
+    --sage-card: #ffffff;
+    --sage-card-alt: #f4f4f4;
+    --sage-border: #d4d4d4;
+    --sage-text: #111111;
+    --sage-muted: #333333;
+  }
+
+  body {
+    background: #ffffff !important;
+    color: #111111 !important;
+    font-size: 11pt;
+  }
+
+  aside,
+  header,
+  nav,
+  .no-print,
+  .mobile-bottom-nav {
+    display: none !important;
+  }
+
+  main {
+    max-width: none !important;
+    padding: 0 !important;
+    margin: 0 !important;
+  }
+
+  .sage-card {
+    background: #ffffff !important;
+    border: 1px solid #d4d4d4 !important;
+    box-shadow: none !important;
+    border-radius: 0 !important;
+    break-inside: avoid;
+  }
+
+  .print-only { display: block !important; }
+    .print-block { display: block !important; }
+    .no-print { display: none !important; }
+  a { color: #111111 !important; text-decoration: none; }
+  p, li, h1, h2, h3, h4 { orphans: 3; widows: 3; }
+  .answer-key-page { break-before: page; }
+  @page { margin: 18mm; }
+}

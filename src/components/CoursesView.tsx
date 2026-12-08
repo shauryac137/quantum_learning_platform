@@ -3,19 +3,19 @@ import {
   ArrowLeft,
   BookOpen,
   CheckCircle2,
-  Cpu,
+  Download,
   GraduationCap,
   Lock,
   PlayCircle,
-  Sparkles,
   Trophy,
 } from 'lucide-react';
-import { api, type CourseDetail, type CourseSummary, type Enrollment, type LessonCompleteResponse, type LessonQuiz } from '../lib/api';
+import { api, type CourseDetail, type CourseSummary, type Enrollment, type LessonCompleteResponse } from '../lib/api';
 import type { UserProgress } from '../data/progress';
 import type { Language } from '../data/i18n';
 import { t } from '../data/i18n';
-import { courseText, lessonText, moduleText } from '../data/contentHi';
+import { courseText } from '../data/contentHi';
 import type { PageId } from './HomeDashboard';
+import { LessonStudyView } from './LessonStudyView';
 
 interface CoursesViewProps {
   lang: Language;
@@ -29,6 +29,7 @@ interface CoursesViewProps {
   onLessonComplete: (data: LessonCompleteResponse) => void;
   onRequireLogin: (courseId: string) => void;
   onNavigate: (page: PageId) => void;
+  onOpenCourseBook: (courseId: string) => void;
 }
 
 type LevelFilter = 'all' | CourseSummary['level'];
@@ -54,25 +55,16 @@ export const CoursesView: React.FC<CoursesViewProps> = ({
   onLessonComplete,
   onRequireLogin,
   onNavigate,
+  onOpenCourseBook,
 }) => {
   const [levelFilter, setLevelFilter] = useState<LevelFilter>('all');
   const [query, setQuery] = useState('');
   const [detail, setDetail] = useState<CourseDetail | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
   const [detailError, setDetailError] = useState<string | null>(null);
-  const [selectedLessonId, setSelectedLessonId] = useState<string | null>(null);
-  const [completing, setCompleting] = useState(false);
   const [enrollError, setEnrollError] = useState<string | null>(null);
-  const [lessonError, setLessonError] = useState<string | null>(null);
-  const [lessonQuiz, setLessonQuiz] = useState<LessonQuiz | null>(null);
-  const [quizLoading, setQuizLoading] = useState(false);
-  const [quizSubmitting, setQuizSubmitting] = useState(false);
-  const [quizAnswers, setQuizAnswers] = useState<Record<string, number>>({});
-  const [quizFeedback, setQuizFeedback] = useState<{
-    passed: boolean;
-    results: { id: string; correct: boolean }[];
-    explanations: { id: string; explanation: string }[];
-  } | null>(null);
+  const [openLessonId, setOpenLessonId] = useState<string | null>(null);
+  const [testLessonId, setTestLessonId] = useState<string | null>(null);
 
   const prerequisiteCourse = (id: string) => catalog.find((course) => course.id === id);
   const missingPrerequisites = (course: CourseSummary) =>
@@ -87,7 +79,6 @@ export const CoursesView: React.FC<CoursesViewProps> = ({
     let cancelled = false;
     if (!selectedCourseId) {
       setDetail(null);
-      setSelectedLessonId(null);
       setDetailError(null);
       return;
     }
@@ -97,8 +88,6 @@ export const CoursesView: React.FC<CoursesViewProps> = ({
       .then((data) => {
         if (cancelled) return;
         setDetail(data);
-        const firstLesson = data.modules.flatMap((m) => m.lessons)[0] ?? null;
-        setSelectedLessonId(firstLesson?.id ?? null);
       })
       .catch(() => {
         if (!cancelled) {
@@ -126,37 +115,57 @@ export const CoursesView: React.FC<CoursesViewProps> = ({
       .sort((a, b) => LEVEL_ORDER[a.level] - LEVEL_ORDER[b.level] || a.title.localeCompare(b.title));
   }, [catalog, levelFilter, query, lang]);
 
-  const selectedModule = detail?.modules.find((module) =>
-    module.lessons.some((lesson) => lesson.id === selectedLessonId),
-  ) ?? detail?.modules[0] ?? null;
-  const selectedLesson = selectedModule?.lessons.find((lesson) => lesson.id === selectedLessonId) ?? null;
-  const completedCount = detail
-    ? detail.modules.flatMap((module) => module.lessons).filter((lesson) => progress.completedLessons.includes(lesson.id)).length
-    : 0;
-  const totalCount = detail ? detail.modules.reduce((sum, module) => sum + module.lessons.length, 0) : 0;
+  const allLessons = detail ? detail.modules.flatMap((m) => m.lessons) : [];
+  const completedCount = allLessons.filter((lesson) => progress.completedLessons.includes(lesson.id)).length;
+  const totalCount = allLessons.length;
   const detailLocked = detail ? missingPrerequisites(detail.course).length > 0 && !selectedEnrollment : false;
-  const selectedLessonQuizBlocked = Boolean(
-    selectedLesson
-    && !progress.completedLessons.includes(selectedLesson.id)
-    && (quizLoading || Boolean(lessonQuiz && !lessonQuiz.passed))
-  );
 
   useEffect(() => {
-    let cancelled = false;
-    setLessonQuiz(null);
-    setQuizAnswers({});
-    setQuizFeedback(null);
-    if (!selectedLesson?.id || progress.completedLessons.includes(selectedLesson.id)) {
-      setQuizLoading(false);
-      return () => { cancelled = true; };
-    }
-    setQuizLoading(true);
-    api.lessonQuiz(selectedLesson.id)
-      .then((data) => { if (!cancelled) setLessonQuiz(data.quiz); })
-      .catch(() => { if (!cancelled) setLessonQuiz(null); })
-      .finally(() => { if (!cancelled) setQuizLoading(false); });
-    return () => { cancelled = true; };
-  }, [selectedLesson?.id, progress.completedLessons]);
+    setOpenLessonId(null);
+    setTestLessonId(null);
+  }, [selectedCourseId]);
+
+  useEffect(() => {
+    setTestLessonId(null);
+  }, [openLessonId]);
+
+  const openLesson = openLessonId ? allLessons.find((lesson) => lesson.id === openLessonId) ?? null : null;
+  const openTestLesson = testLessonId ? allLessons.find((lesson) => lesson.id === testLessonId) ?? null : null;
+  if (openTestLesson && detail) {
+    return (
+      <LessonStudyView
+        key="test-only"
+        lesson={openTestLesson}
+        courseTitle={detail.course.title}
+        courseLevel={detail.course.level}
+        lang={lang}
+        user={user}
+        progress={progress}
+        testOnly
+        onBackToTheory={() => setTestLessonId(null)}
+        onBack={() => setTestLessonId(null)}
+        onComplete={onLessonComplete}
+        onNavigate={onNavigate}
+      />
+    );
+  }
+  if (openLesson && detail) {
+    return (
+      <LessonStudyView
+        key={openLesson.id}
+        lesson={openLesson}
+        courseTitle={detail.course.title}
+        courseLevel={detail.course.level}
+        lang={lang}
+        user={user}
+        progress={progress}
+        onBack={() => setOpenLessonId(null)}
+        onComplete={onLessonComplete}
+        onNavigate={onNavigate}
+        onOpenTest={() => setTestLessonId(openLesson.id)}
+      />
+    );
+  }
 
   async function handleEnrollClick(courseId: string) {
     if (!user) {
@@ -176,35 +185,39 @@ export const CoursesView: React.FC<CoursesViewProps> = ({
     }
   }
 
-  async function handleCompleteLesson() {
-    if (!selectedLesson || !user) return;
-    setCompleting(true);
-    try {
-      const data = await api.completeLesson(selectedLesson.id);
-      onLessonComplete(data);
-      setLessonError(null);
-    } catch (error) {
-      setLessonError(error instanceof Error && error.message ? error.message : 'Could not mark this lesson complete.');
-    } finally {
-      setCompleting(false);
-    }
-  }
-
-  async function handleQuizSubmit() {
-    if (!selectedLesson || !user) return;
-    setQuizSubmitting(true);
-    setLessonError(null);
-    try {
-      const result = await api.submitLessonQuiz(selectedLesson.id, quizAnswers);
-      setQuizFeedback(result);
-      if (result.passed) {
-        setLessonQuiz((current) => current ? { ...current, passed: true, attempts: result.attempts } : current);
-      }
-    } catch (error) {
-      setLessonError(error instanceof Error && error.message ? error.message : t(lang, 'lessonError'));
-    } finally {
-      setQuizSubmitting(false);
-    }
+  function downloadCoursePack() {
+    if (!detail) return;
+    const course = courseText(detail.course, lang);
+    const lines = [
+      `# ${course.title}`,
+      '',
+      `**Level:** ${detail.course.level}`,
+      `**Topic:** ${course.topic}`,
+      '',
+      course.description,
+      '',
+      '---',
+      '',
+    ];
+    detail.modules.forEach((module, moduleIndex) => {
+      lines.push(`## Module ${moduleIndex + 1}: ${module.title}`, '');
+      module.lessons.forEach((lesson, lessonIndex) => {
+        lines.push(`### Lesson ${lessonIndex + 1}: ${lesson.title}`, '');
+        lines.push(`**Summary:** ${lesson.summary}`, '');
+        lines.push(lesson.body, '');
+        if (lesson.exercise) {
+          lines.push(`**Exercise:** ${lesson.exercise}`, '');
+        }
+        lines.push('---', '');
+      });
+    });
+    const blob = new Blob([lines.join('\n')], { type: 'text/markdown;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement('a');
+    anchor.href = url;
+    anchor.download = `${detail.course.slug}-course-pack.md`;
+    anchor.click();
+    URL.revokeObjectURL(url);
   }
 
   if (selectedCourseId) {
@@ -218,12 +231,9 @@ export const CoursesView: React.FC<CoursesViewProps> = ({
           <ArrowLeft size={14} /> {t(lang, 'backToCourses')}
         </button>
 
-        {detailLoading && (
-          <div className="sage-card p-8 text-center text-sm opacity-75">{t(lang, 'loadingCourses')}</div>
-        )}
-        {detailError && (
-          <div className="sage-card p-6 text-sm text-rose-300">{detailError}</div>
-        )}
+        {detailLoading && <div className="sage-card p-8 text-center text-sm opacity-75">{t(lang, 'loadingCourses')}</div>}
+        {detailError && <div className="sage-card p-6 text-sm text-rose-300">{detailError}</div>}
+
         {detail && (
           <>
             <header className="sage-card p-6 space-y-3">
@@ -256,6 +266,20 @@ export const CoursesView: React.FC<CoursesViewProps> = ({
                     </button>
                   )}
                   <span className="text-[11px] opacity-60">{t(lang, 'xpReward')}: {detail.course.xpReward}</span>
+                  <button
+                    type="button"
+                    onClick={downloadCoursePack}
+                    className="inline-flex items-center gap-2 rounded-full border border-amber-400/40 px-3 py-1.5 text-[11px] font-bold text-amber-200 hover:bg-amber-400/10"
+                  >
+                    <Download size={13} /> Download pack
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onOpenCourseBook(detail.course.id)}
+                    className="inline-flex items-center gap-2 rounded-full border border-sky-400/40 px-3 py-1.5 text-[11px] font-bold text-sky-200 hover:bg-sky-400/10"
+                  >
+                    <BookOpen size={13} /> Course book
+                  </button>
                 </div>
               </div>
               <div className="h-2 rounded-full bg-white/10 overflow-hidden">
@@ -278,24 +302,21 @@ export const CoursesView: React.FC<CoursesViewProps> = ({
                   {detail.modules.map((module) => (
                     <div key={module.id} className="mb-4">
                       <div className="text-[11px] font-bold uppercase tracking-wider opacity-60 mb-1.5">
-                        {moduleText(module, lang)} ({module.lessonCount})
+                        {module.title} ({module.lessonCount})
                       </div>
                       <div className="space-y-1">
                         {module.lessons.map((lesson) => {
                           const done = progress.completedLessons.includes(lesson.id);
-                          const active = lesson.id === selectedLessonId;
                           return (
                             <button
                               key={lesson.id}
                               type="button"
-                              onClick={() => setSelectedLessonId(lesson.id)}
-                              className={`w-full text-left px-3 py-2 rounded-xl text-xs font-semibold transition flex items-start gap-2 ${
-                                active ? 'bg-amber-400/15 border border-amber-400/40 text-amber-100' : 'hover:bg-white/5 border border-transparent'
-                              }`}
+                              onClick={() => setOpenLessonId(lesson.id)}
+                              className="w-full text-left px-3 py-2 rounded-xl text-xs font-semibold transition flex items-start gap-2 hover:bg-white/5 border border-transparent"
                             >
                               {done ? <CheckCircle2 size={14} className="mt-0.5 shrink-0 text-emerald-400" /> : <PlayCircle size={14} className="mt-0.5 shrink-0 opacity-60" />}
                               <span className="min-w-0">
-                                <span className="block leading-snug">{lessonText(lesson, lang).title}</span>
+                                <span className="block leading-snug">{lesson.title}</span>
                                 <span className="block opacity-60 text-[11px]">{lesson.xp} XP</span>
                               </span>
                             </button>
@@ -322,137 +343,81 @@ export const CoursesView: React.FC<CoursesViewProps> = ({
               </aside>
 
               <section className="sage-card p-5 sm:p-6 space-y-4 min-w-0">
-                {selectedLesson ? (
-                  <>
-                    <div className="flex flex-wrap items-start justify-between gap-3">
-                      <div>
-                        <div className="text-[11px] font-bold uppercase tracking-wider opacity-60 mb-1">
-                          {t(lang, 'lesson')} • {selectedLesson.xp} XP
-                        </div>
-                        <h3 className="text-xl font-black">{lessonText(selectedLesson, lang).title}</h3>
+                <div className="rounded-2xl border border-amber-400/30 bg-amber-500/10 p-4">
+                  <div className="flex items-center gap-2 text-xs font-black uppercase tracking-wider text-amber-200 mb-1.5">
+                    <BookOpen size={14} /> {t(lang, 'studyMode')}
+                  </div>
+                  <p className="text-sm leading-6">{t(lang, 'studyModeHint')}</p>
+                </div>
+
+                <div className="grid sm:grid-cols-2 gap-3">
+                  <button
+                    type="button"
+                    onClick={() => allLessons[0] && setOpenLessonId(allLessons[0].id)}
+                    disabled={!allLessons[0]}
+                    className="rounded-2xl border border-amber-400/40 bg-amber-400/10 p-4 text-left hover:bg-amber-400/20 transition disabled:opacity-50"
+                  >
+                    <div className="text-[11px] font-black uppercase tracking-wider text-amber-200 mb-1">{t(lang, 'startLearning')}</div>
+                    <div className="text-sm font-black">{allLessons[0] ? allLessons[0].title : t(lang, 'noCourses')}</div>
+                    <div className="mt-1 text-[11px] opacity-70">{t(lang, 'studyModeHintShort')}</div>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onNavigate('challenges')}
+                    className="rounded-2xl border border-sky-400/40 bg-sky-500/10 p-4 text-left hover:bg-sky-500/20 transition"
+                  >
+                    <div className="text-[11px] font-black uppercase tracking-wider text-sky-200 mb-1">{t(lang, 'quizzes')}</div>
+                    <div className="text-sm font-black">{t(lang, 'quizPractice')}</div>
+                    <div className="mt-1 text-[11px] opacity-70">{t(lang, 'quizPracticeHint')}</div>
+                  </button>
+                </div>
+
+                <div className="space-y-3">
+                  <h3 className="text-sm font-black">{t(lang, 'courseContents')}</h3>
+                  {detail.modules.map((module) => (
+                    <div key={module.id} className="rounded-2xl border border-white/10 overflow-hidden">
+                      <div className="bg-white/5 px-4 py-2.5 text-xs font-bold">
+                        {module.title} <span className="opacity-60">({module.lessonCount})</span>
                       </div>
-                      {progress.completedLessons.includes(selectedLesson.id) ? (
-                        <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/15 border border-emerald-400/30 px-3 py-1.5 text-xs font-bold text-emerald-200">
-                          <CheckCircle2 size={14} /> {t(lang, 'completed')}
-                        </span>
-                      ) : (
-                        <button
-                          type="button"
-                          onClick={handleCompleteLesson}
-                          disabled={!selectedEnrollment || !user || completing || selectedLessonQuizBlocked}
-                          className="btn-amber inline-flex items-center gap-2 px-4 py-2 text-xs disabled:opacity-50"
-                        >
-                          {completing ? t(lang, 'saving') : quizLoading ? t(lang, 'lessonQuizLoading') : selectedLessonQuizBlocked ? t(lang, 'quizRequired') : t(lang, 'markComplete')}
-                        </button>
-                      )}
-                    </div>
-
-                    <p className="text-sm leading-relaxed opacity-90">{lessonText(selectedLesson, lang).summary}</p>
-                    <div className="prose prose-invert max-w-none text-sm leading-7 whitespace-pre-line">
-                      {lessonText(selectedLesson, lang).body}
-                    </div>
-
-                    {selectedLesson.exercise && (
-                      <div className="rounded-2xl border border-amber-400/30 bg-amber-500/10 p-4">
-                        <div className="flex items-center gap-2 text-xs font-black uppercase tracking-wider text-amber-200 mb-1.5">
-                          <Sparkles size={14} /> {t(lang, 'exercise')}
-                        </div>
-                        <p className="text-sm leading-6">{lessonText(selectedLesson, lang).exercise}</p>
+                      <div className="divide-y divide-white/5">
+                        {module.lessons.map((lesson) => {
+                          const done = progress.completedLessons.includes(lesson.id);
+                          return (
+                            <button
+                              key={lesson.id}
+                              type="button"
+                              onClick={() => setOpenLessonId(lesson.id)}
+                              className="w-full flex items-start gap-3 px-4 py-3 text-left hover:bg-white/5 transition"
+                            >
+                              {done ? <CheckCircle2 size={15} className="mt-0.5 shrink-0 text-emerald-400" /> : <PlayCircle size={15} className="mt-0.5 shrink-0 opacity-60" />}
+                              <span className="min-w-0 flex-1">
+                                <span className="block text-xs font-bold leading-snug">{lesson.title}</span>
+                                <span className="mt-0.5 block text-[11px] opacity-60">{lesson.xp} XP</span>
+                              </span>
+                              <span className="text-[10px] uppercase tracking-wider opacity-40 shrink-0">
+                                {done ? t(lang, 'completed') : t(lang, 'open')}
+                              </span>
+                            </button>
+                          );
+                        })}
                       </div>
-                    )}
-
-                    {selectedLesson && !progress.completedLessons.includes(selectedLesson.id) && (
-                      <div className="rounded-2xl border border-sky-400/30 bg-sky-500/10 p-4 space-y-3">
-                        <div className="flex items-center gap-2 text-xs font-black uppercase tracking-wider text-sky-200">
-                          <GraduationCap size={14} /> {t(lang, 'lessonQuiz')}
-                        </div>
-                        {quizLoading && <p className="text-xs opacity-75">{t(lang, 'lessonQuizLoading')}</p>}
-                        {lessonQuiz && !lessonQuiz.passed && (
-                          <>
-                            {lessonQuiz.questions.map((question, questionIndex) => {
-                              const feedback = quizFeedback?.results.find((result) => result.id === question.id);
-                              const explanation = quizFeedback?.explanations.find((item) => item.id === question.id)?.explanation;
-                              return (
-                                <div key={question.id} className="space-y-2">
-                                  <p className="text-xs font-bold">{questionIndex + 1}. {question.question}</p>
-                                  <div className="grid gap-1">
-                                    {question.options.map((option, optionIndex) => (
-                                      <label key={optionIndex} className="flex items-center gap-2 text-xs">
-                                        <input
-                                          type="radio"
-                                          name={`quiz-${question.id}`}
-                                          checked={quizAnswers[question.id] === optionIndex}
-                                          onChange={() => setQuizAnswers((current) => ({ ...current, [question.id]: optionIndex }))}
-                                          className="accent-amber-400"
-                                        />
-                                        {option}
-                                      </label>
-                                    ))}
-                                  </div>
-                                  {feedback && !feedback.correct && explanation && (
-                                    <p className="text-[11px] text-rose-200">{explanation}</p>
-                                  )}
-                                </div>
-                              );
-                            })}
-                            <div className="flex flex-wrap items-center gap-2">
-                              <button
-                                type="button"
-                                disabled={quizSubmitting || Object.keys(quizAnswers).length !== lessonQuiz.questions.length}
-                                onClick={handleQuizSubmit}
-                                className="rounded-full bg-sky-400 px-4 py-2 text-[11px] font-black text-[#07090D] disabled:opacity-50"
-                              >
-                                {quizSubmitting ? t(lang, 'checkingAnswers') : t(lang, 'checkAnswers')}
-                              </button>
-                              {quizFeedback && !quizFeedback.passed && (
-                                <span className="text-[11px] text-rose-200">{t(lang, 'quizNotQuite')}</span>
-                              )}
-                            </div>
-                          </>
-                        )}
-                        {lessonQuiz?.passed && (
-                          <p className="flex items-center gap-1.5 text-xs font-bold text-emerald-200">
-                            <CheckCircle2 size={14} /> {t(lang, 'quizPassed')}
-                          </p>
-                        )}
-                      </div>
-                    )}
-                    {lessonError && (
-                      <p className="text-xs text-rose-200">{lessonError}</p>
-                    )}
-
-                    <div className="flex flex-wrap items-center gap-3 pt-2 border-t border-white/10">
-                      {selectedLesson.labId ? (
-                        <button
-                          type="button"
-                          onClick={() => onNavigate(selectedLesson.labId as PageId)}
-                          className="inline-flex items-center gap-2 rounded-full bg-amber-400 px-4 py-2 text-xs font-black text-[#07090D]"
-                        >
-                          <Cpu size={15} /> {t(lang, 'openLab')}
-                        </button>
-                      ) : (
-                        <span className="inline-flex items-center gap-2 text-xs opacity-50">
-                          <BookOpen size={14} /> {t(lang, 'noLab')}
-                        </span>
-                      )}
-                      {!user && (
-                        <span className="inline-flex items-center gap-1.5 text-xs opacity-60">
-                          <Lock size={13} /> {t(lang, 'loginToTrack')}
-                        </span>
-                      )}
-                      {!selectedEnrollment && user && (
-                        <button
-                          type="button"
-                          onClick={() => handleEnrollClick(detail.course.id)}
-                          className="ml-auto rounded-full border border-amber-400/40 px-4 py-2 text-xs font-bold text-amber-200"
-                        >
-                          {t(lang, 'enroll')}
-                        </button>
-                      )}
                     </div>
-                  </>
-                ) : (
-                  <div className="py-16 text-center text-sm opacity-70">{t(lang, 'selectLesson')}</div>
+                  ))}
+                </div>
+
+                {!selectedEnrollment && user && (
+                  <div className="rounded-2xl border border-amber-400/30 bg-amber-500/10 p-4 text-xs">
+                    <strong className="text-amber-200">{t(lang, 'enrollToTrack')}</strong>
+                    <p className="mt-1 opacity-80">{t(lang, 'enrollToTrackHint')}</p>
+                    <button
+                      type="button"
+                      onClick={() => handleEnrollClick(detail.course.id)}
+                      disabled={detailLocked}
+                      className="mt-2 rounded-full bg-amber-400 px-4 py-2 text-[11px] font-black text-[#07090D] disabled:opacity-50"
+                    >
+                      {detailLocked ? t(lang, 'locked') : t(lang, 'enroll')}
+                    </button>
+                  </div>
                 )}
               </section>
             </div>
@@ -511,7 +476,6 @@ export const CoursesView: React.FC<CoursesViewProps> = ({
         <div className="grid sm:grid-cols-2 xl:grid-cols-3 gap-4">
           {filtered.map((course) => {
             const enrolled = enrolledIds.has(course.id);
-            const enrollment = enrollments.find((e) => e.courseId === course.id && e.status !== 'dropped');
             const lockedPrereqs = missingPrerequisites(course);
             const locked = lockedPrereqs.length > 0 && !enrolled;
             const details = courseText(course, lang);
@@ -527,22 +491,17 @@ export const CoursesView: React.FC<CoursesViewProps> = ({
                   <h3 className="text-lg font-black leading-snug">{details.title}</h3>
                   <p className="text-xs opacity-70">{details.topic}</p>
                 </div>
-                {(() => {
-                  const locked = missingPrerequisites(course);
-                  if (locked.length === 0) return null;
-                  return (
-                    <div className="rounded-xl border border-amber-400/30 bg-amber-500/10 px-3 py-2 text-[11px] leading-5 text-amber-800 dark:text-amber-200">
-                      <span className="inline-flex items-center gap-1 font-black"><Lock size={12} /> {t(lang, 'prerequisitesRequired')}</span>
-                      <span className="block opacity-80">{locked.map((item) => item?.title).join(' · ')}</span>
-                    </div>
-                  );
-                })()}
+                {lockedPrereqs.length > 0 && (
+                  <div className="rounded-xl border border-amber-400/30 bg-amber-500/10 px-3 py-2 text-[11px] leading-5 text-amber-800 dark:text-amber-200">
+                    <span className="inline-flex items-center gap-1 font-black"><Lock size={12} /> {t(lang, 'prerequisitesRequired')}</span>
+                    <span className="block opacity-80">{lockedPrereqs.map((item) => item?.title).join(' · ')}</span>
+                  </div>
+                )}
                 <p className="text-xs leading-5 opacity-80 flex-1">{details.description}</p>
                 <div className="flex flex-wrap items-center gap-2 text-[11px] opacity-70">
                   <span>{course.totalLessons} {t(lang, 'lessons')}</span>
                   <span>•</span>
                   <span>{course.xpReward} XP</span>
-                  {enrollment && <><span>•</span><span>{enrollment.completedLessons}/{enrollment.totalLessons}</span></>}
                 </div>
                 <button
                   type="button"
