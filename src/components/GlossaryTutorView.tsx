@@ -22,6 +22,23 @@ interface ChatMsg {
   text: string;
 }
 
+function renderInlineFormatting(text: string): React.ReactNode[] {
+  const parts = text.split(/(\*\*[^*]+\*\*|`[^`]+`)/g);
+  return parts.map((part, i) => {
+    if (part.startsWith('**') && part.endsWith('**') && part.length > 4) {
+      return <strong key={i}>{part.slice(2, -2)}</strong>;
+    }
+    if (part.startsWith('`') && part.endsWith('`') && part.length > 2) {
+      return (
+        <code key={i} className="px-1 py-0.5 rounded bg-black/10 dark:bg-white/10 font-mono text-[11px]">
+          {part.slice(1, -1)}
+        </code>
+      );
+    }
+    return part;
+  });
+}
+
 async function blobToWav(blob: Blob): Promise<Blob> {
   const targetRate = 16000;
   const ctx = new AudioContext();
@@ -92,11 +109,13 @@ export const GlossaryTutorView: React.FC<GlossaryTutorViewProps> = ({
   ]);
   const [input, setInput] = useState('');
   const [asking, setAsking] = useState(false);
+  const [fallbackNote, setFallbackNote] = useState('');
   const [speakingIdx, setSpeakingIdx] = useState<number | null>(null);
   const [loadingAudioIdx, setLoadingAudioIdx] = useState<number | null>(null);
   const [recording, setRecording] = useState(false);
   const [transcribing, setTranscribing] = useState(false);
   const [voiceError, setVoiceError] = useState('');
+  const chatEndRef = useRef<HTMLDivElement | null>(null);
   const playbackCtxRef = useRef<AudioContext | null>(null);
   const playbackSourceRef = useRef<AudioBufferSourceNode | null>(null);
   const ttsCacheRef = useRef<Map<string, ArrayBuffer>>(new Map());
@@ -242,13 +261,23 @@ export const GlossaryTutorView: React.FC<GlossaryTutorViewProps> = ({
         },
       });
       setMessages((prev) => [...prev, { role: 'qubi', text: reply }]);
-    } catch {
+      setFallbackNote('');
+    } catch (err) {
       const fallback = explainCircuitForTutor(labNumQubits, labOps, labState, trimmed);
       setMessages((prev) => [...prev, { role: 'qubi', text: fallback }]);
+      setFallbackNote(
+        err instanceof Error && err.message
+          ? `Using offline tutor (${err.message})`
+          : 'Using offline tutor (AI service unavailable).',
+      );
     } finally {
       setAsking(false);
     }
   };
+
+  useEffect(() => {
+    chatEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }, [messages, asking]);
 
   const copyCode = async () => {
       if (copyTimer.current !== null) window.clearTimeout(copyTimer.current);
@@ -303,7 +332,7 @@ export const GlossaryTutorView: React.FC<GlossaryTutorViewProps> = ({
           </div>
 
           {/* Chat Log */}
-          <div className="space-y-2.5 max-h-60 overflow-y-auto pr-1">
+          <div className="space-y-2.5 max-h-80 overflow-y-auto pr-1">
             {messages.map((m, idx) => (
               <div
                 key={idx}
@@ -327,7 +356,7 @@ export const GlossaryTutorView: React.FC<GlossaryTutorViewProps> = ({
                     </button>
                   )}
                 </div>
-                {m.text}
+                <div>{renderInlineFormatting(m.text)}</div>
               </div>
             ))}
             {asking && (
@@ -336,7 +365,9 @@ export const GlossaryTutorView: React.FC<GlossaryTutorViewProps> = ({
                 Thinking…
               </div>
             )}
+            <div ref={chatEndRef} />
           </div>
+          {fallbackNote && <p className="text-[11px] text-amber-600 dark:text-amber-400">{fallbackNote}</p>}
 
           {/* Input */}
           <form
