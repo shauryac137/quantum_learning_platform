@@ -699,6 +699,91 @@ function buildApp({ db, isProduction = false, seed = true }) {
     }
   });
 
+  app.post('/api/ai/tts', async (req, res) => {
+    if (!rateLimit(`tts:${req.ip}`, 30, 60 * 1000)) {
+      return bad(res, 429, 'Too many voice requests. Please wait a moment.');
+    }
+    const apiKey = process.env.GNANI_API_KEY;
+    if (!apiKey) {
+      return bad(res, 503, 'Voice synthesis is not configured.');
+    }
+    const text = typeof req.body?.text === 'string' ? req.body.text.trim().slice(0, 600) : '';
+    if (!text) return bad(res, 400, 'Text is required.');
+
+    try {
+      const response = await fetch('https://api.vachana.ai/api/v1/tts/inference', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-API-Key-ID': apiKey,
+        },
+        body: JSON.stringify({
+          text,
+          voice: process.env.GNANI_TTS_VOICE || 'Shivani',
+          model: 'timbre-v3.0',
+          language: 'en-IN',
+          audio_config: {
+            sample_rate: 16000,
+            encoding: 'linear_pcm',
+            container: 'wav',
+          },
+        }),
+      });
+      if (!response.ok) {
+        const errText = await response.text().catch(() => '');
+        return bad(res, 502, errText || 'Voice synthesis failed.');
+      }
+      const audioBuffer = Buffer.from(await response.arrayBuffer());
+      res.setHeader('Content-Type', 'audio/wav');
+      res.setHeader('Cache-Control', 'no-store');
+      return res.send(audioBuffer);
+    } catch {
+      return bad(res, 502, 'Could not reach voice synthesis service.');
+    }
+  });
+
+  app.post('/api/ai/stt', express.raw({ type: ['audio/*', 'application/octet-stream'], limit: '8mb' }), async (req, res) => {
+    if (!rateLimit(`stt:${req.ip}`, 30, 60 * 1000)) {
+      return bad(res, 429, 'Too many speech requests. Please wait a moment.');
+    }
+    const apiKey = process.env.GNANI_API_KEY;
+    if (!apiKey) {
+      return bad(res, 503, 'Speech recognition is not configured.');
+    }
+    if (!Buffer.isBuffer(req.body) || req.body.length === 0) {
+      return bad(res, 400, 'Audio data is required.');
+    }
+
+    try {
+      const mimeType = typeof req.headers['content-type'] === 'string'
+        ? req.headers['content-type'].split(';')[0].trim()
+        : 'audio/webm';
+      const ext = mimeType.includes('wav') ? 'wav' : mimeType.includes('mp4') ? 'm4a' : 'webm';
+      const formData = new FormData();
+      formData.append('audio_file', new Blob([req.body], { type: mimeType }), `recording.${ext}`);
+      formData.append('model', 'prisma-v3.0');
+      formData.append('language_code', 'en-IN');
+
+      const response = await fetch('https://api.vachana.ai/stt/v3', {
+        method: 'POST',
+        headers: {
+          'X-API-Key-ID': apiKey,
+        },
+        body: formData,
+      });
+      const rawText = await response.text().catch(() => '');
+      if (!response.ok) {
+        return bad(res, 502, rawText || 'Speech recognition failed.');
+      }
+      let data = {};
+      try { data = JSON.parse(rawText); } catch { data = { transcript: rawText }; }
+      const transcript = (data.transcript || data.text || data?.results?.[0]?.transcript || '').trim();
+      return res.json({ transcript });
+    } catch {
+      return bad(res, 502, 'Could not reach speech recognition service.');
+    }
+  });
+
   app.post('/api/auth/signup', async (req, res) => {
     if (!rateLimit(`signup:${req.ip}`, 10, 15 * 60 * 1000)) return bad(res, 429, 'Too many signups. Try again later.');
     const name = typeof req.body?.name === 'string' ? req.body.name.trim() : '';

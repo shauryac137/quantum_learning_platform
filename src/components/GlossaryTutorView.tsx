@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Check, Code2, Copy, MessageCircle, Search, Send } from 'lucide-react';
+import { Check, Code2, Copy, MessageCircle, Mic, MicOff, Search, Send, Square, Volume2 } from 'lucide-react';
 import { GLOSSARY } from '../data/glossary';
 import {
   cAbsSq,
@@ -20,6 +20,49 @@ interface GlossaryTutorViewProps {
 interface ChatMsg {
   role: 'qubi' | 'user';
   text: string;
+}
+
+async function blobToWav(blob: Blob): Promise<Blob> {
+  const targetRate = 16000;
+  const ctx = new AudioContext();
+  try {
+    const arrayBuffer = await blob.arrayBuffer();
+    const decoded = await ctx.decodeAudioData(arrayBuffer);
+    const frameCount = Math.max(1, Math.ceil(decoded.duration * targetRate));
+    const offline = new OfflineAudioContext(1, frameCount, targetRate);
+    const source = offline.createBufferSource();
+    source.buffer = decoded;
+    source.connect(offline.destination);
+    source.start(0);
+    const rendered = await offline.startRendering();
+    const samples = rendered.getChannelData(0);
+
+    const wavBuffer = new ArrayBuffer(44 + samples.length * 2);
+    const view = new DataView(wavBuffer);
+    const writeStr = (offset: number, str: string) => {
+      for (let i = 0; i < str.length; i += 1) view.setUint8(offset + i, str.charCodeAt(i));
+    };
+    writeStr(0, 'RIFF');
+    view.setUint32(4, 36 + samples.length * 2, true);
+    writeStr(8, 'WAVE');
+    writeStr(12, 'fmt ');
+    view.setUint32(16, 16, true);
+    view.setUint16(20, 1, true);
+    view.setUint16(22, 1, true);
+    view.setUint32(24, targetRate, true);
+    view.setUint32(28, targetRate * 2, true);
+    view.setUint16(32, 2, true);
+    view.setUint16(34, 16, true);
+    writeStr(36, 'data');
+    view.setUint32(40, samples.length * 2, true);
+    for (let i = 0; i < samples.length; i += 1) {
+      const clamped = Math.max(-1, Math.min(1, samples[i]));
+      view.setInt16(44 + i * 2, clamped < 0 ? clamped * 0x8000 : clamped * 0x7fff, true);
+    }
+    return new Blob([wavBuffer], { type: 'audio/wav' });
+  } finally {
+    await ctx.close();
+  }
 }
 
 export const GlossaryTutorView: React.FC<GlossaryTutorViewProps> = ({
@@ -49,6 +92,123 @@ export const GlossaryTutorView: React.FC<GlossaryTutorViewProps> = ({
   ]);
   const [input, setInput] = useState('');
   const [asking, setAsking] = useState(false);
+  const [speakingIdx, setSpeakingIdx] = useState<number | null>(null);
+  const [loadingAudioIdx, setLoadingAudioIdx] = useState<number | null>(null);
+  const [recording, setRecording] = useState(false);
+  const [transcribing, setTranscribing] = useState(false);
+  const [voiceError, setVoiceError] = useState('');
+  const playbackCtxRef = useRef<AudioContext | null>(null);
+  const playbackSourceRef = useRef<AudioBufferSourceNode | null>(null);
+  const ttsCacheRef = useRef<Map<string, ArrayBuffer>>(new Map());
+  const recorderRef = useRef<MediaRecorder | null>(null);
+  const chunksRef = useRef<Blob[]>([]);
+
+  const stopAudio = () => {
+    if (playbackSourceRef.current) {
+      try { playbackSourceRef.current.stop(); } catch { /* already stopped */ }
+      playbackSourceRef.current = null;
+    }
+    if (playbackCtxRef.current) {
+      void playbackCtxRef.current.close().catch(() => {});
+      playbackCtxRef.current = null;
+    }
+    setSpeakingIdx(null);
+    setLoadingAudioIdx(null);
+  };
+
+  useEffect(() => {
+    return () => {
+      stopAudio();
+      if (recorderRef.current && recorderRef.current.state !== 'inactive') {
+        recorderRef.current.stop();
+      }
+    };
+  }, []);
+
+  const speakMessage = async (idx: number, text: string) => {
+    setVoiceError('');
+    if (speakingIdx === idx || loadingAudioIdx === idx) {
+      stopAudio();
+      return;
+    }
+    stopAudio();
+    setLoadingAudioIdx(idx);
+    // Create and resume AudioContext synchronously inside the click gesture
+    const ctx = new AudioContext();
+    playbackCtxRef.current = ctx;
+    if (ctx.state === 'suspended') {
+      await ctx.resume().catch(() => {});
+    }
+    try {
+      let arrayBuffer = ttsCacheRef.current.get(text);
+      if (!arrayBuffer) {
+        const blob = await api.tutorSpeak(text);
+        if (playbackCtxRef.current !== ctx) return;
+        arrayBuffer = await blob.arrayBuffer();
+        ttsCacheRef.current.set(text, arrayBuffer);
+      }
+      const decoded = await ctx.decodeAudioData(arrayBuffer.slice(0));
+      if (playbackCtxRef.current !== ctx) return;
+      const source = ctx.createBufferSource();
+      source.buffer = decoded;
+      source.connect(ctx.destination);
+      playbackSourceRef.current = source;
+      setLoadingAudioIdx(null);
+      setSpeakingIdx(idx);
+      source.onended = () => {
+        if (playbackCtxRef.current === ctx) stopAudio();
+      };
+      source.start(0);
+    } catch (err) {
+      stopAudio();
+      setVoiceError(err instanceof Error ? err.message : 'Could not play voice.');
+    }
+  };
+
+  const toggleRecording = async () => {
+    setVoiceError('');
+    if (recording && recorderRef.current) {
+      recorderRef.current.stop();
+      setRecording(false);
+      return;
+    }
+    if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
+      setVoiceError('Microphone recording is not supported in this browser.');
+      return;
+    }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const recorder = new MediaRecorder(stream);
+      chunksRef.current = [];
+      recorder.ondataavailable = (e) => {
+        if (e.data.size > 0) chunksRef.current.push(e.data);
+      };
+      recorder.onstop = async () => {
+        stream.getTracks().forEach((track) => track.stop());
+        const blob = new Blob(chunksRef.current, { type: recorder.mimeType || 'audio/webm' });
+        if (blob.size === 0) return;
+        setTranscribing(true);
+        try {
+          const wavBlob = await blobToWav(blob);
+          const { transcript } = await api.tutorTranscribe(wavBlob);
+          if (transcript) {
+            setInput((prev) => (prev ? `${prev} ${transcript}` : transcript));
+          } else {
+            setVoiceError('No speech detected. Try again.');
+          }
+        } catch (err) {
+          setVoiceError(err instanceof Error ? err.message : 'Speech recognition failed.');
+        } finally {
+          setTranscribing(false);
+        }
+      };
+      recorderRef.current = recorder;
+      recorder.start();
+      setRecording(true);
+    } catch {
+      setVoiceError('Microphone permission denied.');
+    }
+  };
 
   const filteredGlossary = GLOSSARY.filter((entry) => {
     const matchesCat = category === 'All' || entry.category === category;
@@ -153,7 +313,20 @@ export const GlossaryTutorView: React.FC<GlossaryTutorViewProps> = ({
                     : 'bg-[#1F5A4A] text-white ml-8'
                 }`}
               >
-                <strong className="block mb-0.5">{m.role === 'qubi' ? 'Qubi' : 'You'}</strong>
+                <div className="flex items-center justify-between gap-2 mb-0.5">
+                  <strong>{m.role === 'qubi' ? 'Qubi' : 'You'}</strong>
+                  {m.role === 'qubi' && (
+                    <button
+                      type="button"
+                      onClick={() => void speakMessage(idx, m.text)}
+                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-[var(--sage-card)] border border-[var(--sage-border)] hover:border-[#1F5A4A]"
+                      aria-label={speakingIdx === idx || loadingAudioIdx === idx ? 'Stop speaking' : 'Listen to Qubi'}
+                    >
+                      {speakingIdx === idx ? <Square size={10} /> : <Volume2 size={11} />}
+                      {loadingAudioIdx === idx ? 'Loading…' : speakingIdx === idx ? 'Stop' : 'Listen'}
+                    </button>
+                  )}
+                </div>
                 {m.text}
               </div>
             ))}
@@ -173,11 +346,26 @@ export const GlossaryTutorView: React.FC<GlossaryTutorViewProps> = ({
             }}
             className="flex gap-2"
           >
+            <button
+              type="button"
+              onClick={() => void toggleRecording()}
+              disabled={asking || transcribing}
+              className={`px-3 py-2 rounded-full text-xs font-bold inline-flex items-center gap-1 border disabled:opacity-60 ${
+                recording
+                  ? 'bg-rose-600 text-white border-rose-600'
+                  : 'bg-[var(--sage-card-alt)] border-[var(--sage-border)] hover:border-[#1F5A4A]'
+              }`}
+              aria-label={recording ? 'Stop voice recording' : 'Ask with voice'}
+              title={recording ? 'Stop recording' : 'Speak to Qubi'}
+            >
+              {recording ? <MicOff size={13} /> : <Mic size={13} />}
+              {recording ? 'Stop' : transcribing ? '…' : 'Mic'}
+            </button>
             <input
               type="text"
               value={input}
               onChange={(e) => setInput(e.target.value)}
-              placeholder="Ask why your circuit behaves a certain way..."
+              placeholder={recording ? 'Listening…' : transcribing ? 'Transcribing…' : 'Ask why your circuit behaves a certain way...'}
               disabled={asking}
               className="flex-1 px-4 py-2 rounded-full bg-[var(--sage-card-alt)] border border-[var(--sage-border)] text-xs disabled:opacity-60"
               aria-label="Ask Qubi tutor a question"
@@ -190,6 +378,7 @@ export const GlossaryTutorView: React.FC<GlossaryTutorViewProps> = ({
               <Send size={13} /> {asking ? 'Asking…' : 'Ask'}
             </button>
           </form>
+          {voiceError && <p className="text-[11px] text-rose-500">{voiceError}</p>}
         </div>
 
         {/* Export to Qiskit */}

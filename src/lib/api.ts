@@ -274,4 +274,30 @@ export const api = {
       probabilities: { basis: string; prob: number }[];
     };
   }) => apiFetch<{ reply: string; model: string }>('/ai/tutor', { method: 'POST', body: JSON.stringify(input) }),
+  tutorSpeak: async (text: string): Promise<Blob> => {
+    const response = await fetch('/api/ai/tts', {
+      method: 'POST',
+      credentials: 'include',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text }),
+    });
+    if (!response.ok) {
+      const data = await response.json().catch(() => ({}));
+      throw new ApiError(data.error ?? 'Voice synthesis failed', response.status);
+    }
+    return response.blob();
+  },
+  tutorTranscribe: async (audio: Blob): Promise<{ transcript: string }> => {
+    const response = await fetch('/api/ai/stt', {
+      method: 'POST',
+      credentials: 'include',
+      headers: { 'Content-Type': audio.type || 'audio/webm' },
+      body: audio,
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      throw new ApiError(data.error ?? 'Speech recognition failed', response.status);
+    }
+    return data as { transcript: string };
+  },
 };
