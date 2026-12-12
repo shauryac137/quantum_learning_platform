@@ -132,7 +132,7 @@ export const LandingHero: React.FC<LandingHeroProps> = ({ lang, onStart, onOpenB
             {/* Bottom strip */}
       <footer role="contentinfo" className="relative z-10 max-w-6xl w-full mx-auto flex flex-wrap justify-between items-center gap-3 text-xs text-slate-400 border-t border-amber-500/15 pt-4">
         <span>Real client-side quantum statevector simulator • Zero setup</span>
-        <span>Sage UI + Circuit Glow Panels • English / हिंदी</span>
+        <span>Sage UI + Circuit Glow Panels • English</span>
       </footer>
     </section>
   );

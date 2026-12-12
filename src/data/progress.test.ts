@@ -60,13 +60,33 @@ describe('progress persistence', () => {
 
     const loaded = loadProgress();
     expect(loaded.xp).toBe(155);
-    expect(loaded.streakDays).toBe(1);
+    expect(loaded.streakDays).toBe(0);
     expect(loaded.lastVisitDate).toMatch(/^\d{4}-\d{2}-\d{2}$/);
     expect(loaded.completedLessons).toEqual([]);
     expect(loaded.completedQuizzes).toEqual([]);
     expect(loaded.puzzleStars).toEqual({ p3: 2 });
     expect(loaded.unlockedBadges).toEqual([BADGES[0].id]);
     expect(loaded.reducedMotionOverride).toBe(false);
+  });
+
+  it('resets the old guest default instead of showing it as progress', () => {
+    window.localStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify({
+        xp: 20,
+        streakDays: 1,
+        lastVisitDate: localDay(new Date()),
+        completedLessons: [],
+        completedQuizzes: [],
+        puzzleStars: {},
+        unlockedBadges: [],
+        reducedMotionOverride: false,
+      }),
+    );
+    const loaded = loadProgress();
+    expect(loaded.xp).toBe(0);
+    expect(loaded.streakDays).toBe(0);
+    expect(JSON.parse(window.localStorage.getItem(STORAGE_KEY)!).xp).toBe(0);
   });
 
   it('returns defaults for corrupt JSON and keeps a recoverable backup', () => {

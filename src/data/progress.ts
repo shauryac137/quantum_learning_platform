@@ -1,9 +1,7 @@
 export interface SkillNode {
   id: string;
   title: string;
-  titleHi: string;
   desc: string;
-  descHi: string;
   xpRequired: number;
   icon: string;
   tint: 'peach' | 'lavender' | 'butter' | 'sky';
@@ -12,9 +10,7 @@ export interface SkillNode {
 export interface BadgeDef {
   id: string;
   name: string;
-  nameHi: string;
   desc: string;
-  descHi: string;
   icon: string;
 }
 
@@ -33,9 +29,7 @@ export const SKILL_TREE: SkillNode[] = [
   {
     id: 'skill-bits',
     title: 'Qubit Basics',
-    titleHi: 'क्यूबिट की बुनियाद',
     desc: 'Meet Qubi & explore |0⟩, |1⟩, and the Bloch sphere.',
-    descHi: 'क्यूबी से मिलें और |0⟩, |1⟩ तथा ब्लॉख स्फीयर की खोज करें।',
     xpRequired: 0,
     icon: '🫧',
     tint: 'peach',
@@ -43,9 +37,7 @@ export const SKILL_TREE: SkillNode[] = [
   {
     id: 'skill-superposition',
     title: 'Superposition',
-    titleHi: 'सुपरपोज़िशन',
     desc: 'Spin Qubi halfway with Hadamard & understand probabilities.',
-    descHi: 'हैडामर्ड से क्यूबी को आधे-अधूरा घुमाएँ और प्रायिकताओं को समझें।',
     xpRequired: 40,
     icon: '🪙',
     tint: 'butter',
@@ -53,9 +45,7 @@ export const SKILL_TREE: SkillNode[] = [
   {
     id: 'skill-interference',
     title: 'Phase & Interference',
-    titleHi: 'फेज़ और व्यतिकरण',
     desc: 'Steer quantum waves with Z, S, and T gates.',
-    descHi: 'Z, S और T गेट्स से क्वांटम तरंगों को नियंत्रित करें।',
     xpRequired: 100,
     icon: '🌊',
     tint: 'sky',
@@ -63,9 +53,7 @@ export const SKILL_TREE: SkillNode[] = [
   {
     id: 'skill-entanglement',
     title: 'Entanglement',
-    titleHi: 'एंटैंगलमेंट',
     desc: 'Link qubits with CNOT & test Bell pair correlations.',
-    descHi: 'CNOT से क्यूबिट्स जोड़ें और बेल जोड़े की सहसंबंधों का परीक्षण करें।',
     xpRequired: 160,
     icon: '🤝',
     tint: 'lavender',
@@ -73,9 +61,7 @@ export const SKILL_TREE: SkillNode[] = [
   {
     id: 'skill-algorithms',
     title: 'Quantum Algorithms',
-    titleHi: 'क्वांटम एल्गोरिदम',
     desc: "Step through Deutsch-Jozsa, Grover's Search, and Shor's.",
-    descHi: 'ड्यू-जोज़ा, ग्रोवर सर्च और शोर के चरणों को समझें।',
     xpRequired: 240,
     icon: '🧭',
     tint: 'peach',
@@ -83,9 +69,7 @@ export const SKILL_TREE: SkillNode[] = [
   {
     id: 'skill-noise',
     title: 'Noise & Error Correction',
-    titleHi: 'शोर और त्रुटि सुधार',
     desc: 'Tame decoherence with the 3-qubit repetition code.',
-    descHi: 'तीन-क्यूबिट पुनरावृत्ति कोड से डीकोहेरेंस को नियंत्रित करें।',
     xpRequired: 320,
     icon: '🛡️',
     tint: 'sky',
@@ -93,12 +77,13 @@ export const SKILL_TREE: SkillNode[] = [
 ];
 
 export const BADGES: BadgeDef[] = [
-  { id: 'first-spin', name: 'First Spin', nameHi: 'पहला स्पिन', desc: 'Complete your first interactive lesson', descHi: 'पहला अंतर्क्रियात्मक पाठ पूरा करें', icon: '🌟' },
-  { id: 'bloch-pilot', name: 'Bloch Pilot', nameHi: 'ब्लॉख पायलट', desc: 'Rotate the 3D Bloch sphere & try gates', descHi: '3D ब्लॉख स्फीयर घुमाएँ और गेट्स आज़माएँ', icon: '🧭' },
-  { id: 'entangler', name: 'Quantum Matchmaker', nameHi: 'क्वांटम मैचमेकर', desc: 'Create an entangled Bell pair', descHi: 'एक एंटैंगल्ड बेल जोड़ा बनाएँ', icon: '💞' },
-  { id: 'quiz-whiz', name: 'Quiz Whiz', nameHi: 'क्विज़ व्हाइज़', desc: 'Answer 3 quiz questions correctly', descHi: '3 क्विज़ प्रश्नों के सही उत्तर दें', icon: '🎓' },
-  { id: 'puzzle-master', name: '3-Star Tactician', nameHi: '3-स्टार रणनीतिकर', desc: 'Earn 3 stars on any circuit puzzle', descHi: 'किसी भी सर्किट पहेली में 3 तारे अर्जित करें', icon: '🏆' },
-  { id: 'noise-buster', name: 'Error Buster', nameHi: 'त्रुटि मातक', desc: 'Test the Pauli noise simulator', descHi: 'पॉली शोर सिम्युलेटर का परीक्षण करें', icon: '🛡️' },
+  { id: 'first-spin', name: 'First Spin', desc: 'Complete your first interactive lesson', icon: '🌟' },
+  { id: 'bloch-pilot', name: 'Bloch Pilot', desc: 'Rotate the 3D Bloch sphere & try gates', icon: '🧭' },
+  { id: 'entangler', name: 'Quantum Matchmaker', desc: 'Create an entangled Bell pair', icon: '💞' },
+  { id: 'quiz-whiz', name: 'Quiz Whiz', desc: 'Answer 3 quiz questions correctly', icon: '🎓' },
+  { id: 'puzzle-master', name: '3-Star Tactician', desc: 'Earn 3 stars on any circuit puzzle', icon: '🏆' },
+  { id: 'noise-buster', name: 'Error Buster', desc: 'Test the Pauli noise simulator', icon: '🛡️' },
+  { id: 'lab-pilot', name: 'Lab Pilot', desc: 'Complete a guided lab practice', icon: '🧪' },
 ];
 
 export const STORAGE_KEY = 'cute_qubit_progress_v1';
@@ -186,8 +171,8 @@ function sanitizeProgress(parsed: unknown): UserProgress {
 
 export function getDefaultProgress(): UserProgress {
   return {
-    xp: 20,
-    streakDays: 1,
+    xp: 0,
+    streakDays: 0,
     lastVisitDate: todayStr(),
     completedLessons: [],
     completedQuizzes: [],
@@ -221,20 +206,32 @@ export function loadProgress(): UserProgress {
   }
 
   try {
-    const clean = sanitizeProgress(parsed);
-    const today = todayStr();
-    if (clean.lastVisitDate !== today) {
-      const prev = new Date(`${clean.lastVisitDate}T00:00:00`).getTime();
-      const now = new Date(`${today}T00:00:00`).getTime();
-      const diffDays = Math.round((now - prev) / (1000 * 60 * 60 * 24));
-      clean.streakDays = diffDays === 1 ? clean.streakDays + 1 : 1;
-      clean.lastVisitDate = today;
+      const clean = sanitizeProgress(parsed);
+      const today = todayStr();
+      const isLegacyGuestDefault =
+        clean.xp === 20 &&
+        clean.streakDays === 1 &&
+        clean.completedLessons.length === 0 &&
+        clean.completedQuizzes.length === 0 &&
+        Object.keys(clean.puzzleStars).length === 0 &&
+        clean.unlockedBadges.length === 0;
+      if (isLegacyGuestDefault) {
+        clean.xp = 0;
+        clean.streakDays = 0;
+        clean.lastVisitDate = today;
+        saveProgress(clean);
+      } else if (clean.lastVisitDate !== today) {
+        const prev = new Date(`${clean.lastVisitDate}T00:00:00`).getTime();
+        const now = new Date(`${today}T00:00:00`).getTime();
+        const diffDays = Math.round((now - prev) / (1000 * 60 * 60 * 24));
+        clean.streakDays = diffDays === 1 ? clean.streakDays + 1 : 1;
+        clean.lastVisitDate = today;
+      }
+      return clean;
+    } catch {
+      return getDefaultProgress();
     }
-    return clean;
-  } catch {
-    return getDefaultProgress();
   }
-}
 
 export function saveProgress(progress: UserProgress): boolean {
   try {
@@ -248,7 +245,6 @@ export function saveProgress(progress: UserProgress): boolean {
 export function getLevelInfo(xp: number): {
   level: number;
   title: string;
-  titleHi: string;
   intoLevel: number;
   levelSpan: number;
 } {
@@ -262,19 +258,10 @@ export function getLevelInfo(xp: number): {
     'Entanglement Guide',
     'Quantum Pathfinder',
   ];
-  const titlesHi = [
-    'उत्सुक स्प्राउट',
-    'क्यूबिट दोस्त',
-    'तरंग सवार',
-    'गेट शिल्पकार',
-    'एंटैंगलमेंट गाइड',
-    'क्वांटम पथप्रदर्शक',
-  ];
   const index = Math.min(level - 1, titles.length - 1);
   return {
     level,
     title: titles[index],
-    titleHi: titlesHi[index],
     intoLevel: xp % levelSpan,
     levelSpan,
   };

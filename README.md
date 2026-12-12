@@ -83,8 +83,7 @@ src/
 │   ├── ScrollLessons.tsx
 │   └── ... shared UI
 ├── data/
-│   ├── i18n.ts           # English/Hindi UI dictionaries + interpolation
-│   ├── contentHi.ts      # default Hindi course/module/lesson text and full lesson bodies
+│   ├── i18n.ts           # English UI dictionary + interpolation
 │   ├── progress.ts       # guest progress schema, levels, skill tree, badges
 │   ├── challenges.ts
 │   └── glossary.ts
@@ -180,15 +179,15 @@ npm run build
 npm run test:e2e
 ```
 
-The current suite covers progress sanitization, challenge data, the quantum simulator (including Hindi tutor-intent matching), Hindi content coverage, the i18n dictionary, and the API: signup verification/password-reset tokens, production verification gating, cross-origin/security headers, admin CRUD/site text, bilingual lesson fields, lesson archive/restore, prerequisite-gated enrollment, server-graded lesson quizzes, progress reconciliation, enrollment/lesson completion/enforcement, and deactivated-session rejection. The latest recorded run is **37 Vitest tests passed**.
+The current suite covers progress sanitization, challenge data, the quantum simulator, the English i18n dictionary, and the API: signup verification/password-reset tokens, production verification gating, cross-origin/security headers, admin CRUD/site text, lesson CRUD, lesson archive/restore, prerequisite-gated enrollment, server-graded lesson quizzes, progress reconciliation, enrollment/lesson completion/enforcement, and deactivated-session rejection. The latest recorded run is **35 Vitest tests passed**.
 
-`npm run test:e2e` starts an isolated API on port 3101 and Vite on 5174 with a temporary database, then runs a committed Playwright flow: signup → enroll → lesson quiz → lesson complete → switch to Hindi, prerequisite locking, the guided code lab, and an admin sign-in/console check. It does not touch the local development database.
+`npm run test:e2e` starts an isolated API on port 3101 and Vite on 5174 with a temporary database, then runs a committed Playwright flow: signup → enroll → lesson quiz → lesson complete, prerequisite locking, the guided code lab, and an admin sign-in/console check. It does not touch the local development database.
 
 ## Localization
 
-- `src/data/i18n.ts` holds the UI dictionaries; `t(lang, key, vars?)` returns the Hindi value, falls back to English, and supports `{name}` interpolation.
-- `src/data/contentHi.ts` holds the default Hindi course/module/lesson text, including full lesson bodies and exercises. `CoursesView` selects the Hindi content when `lang === 'hi'`; the UI dictionaries and `src/data/progress.ts` handle the remaining chrome, skill nodes, badges, and level names.
-- **Admin-authored content:** lessons created in the admin console can carry optional Hindi fields (`titleHi`, `summaryHi`, `bodyHi`, `exerciseHi`) in the admin form and API. If they are omitted, English is shown. The default 29-lesson catalog is fully translated in both languages, including bodies and exercises.
+- `src/data/i18n.ts` holds the English UI dictionary; `t(lang, key, vars?)` returns English and supports `{name}` interpolation. `Language` is `'en'`.
+- The default catalog is English only. Admin-created lessons are English only; there are no optional Hindi lesson fields.
+- The interface has no language switcher and always renders English.
 
 ## Deployment notes
 

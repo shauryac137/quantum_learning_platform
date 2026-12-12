@@ -1,23 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import { MESSAGES, type Language } from './i18n';
 
-const LANGUAGES: Language[] = ['en', 'hi'];
+const LANGUAGES: Language[] = ['en'];
 
 describe('i18n dictionary', () => {
-  it('has identical keys in English and Hindi', () => {
-    const enKeys = new Set(Object.keys(MESSAGES.en));
-    const hiKeys = new Set(Object.keys(MESSAGES.hi));
-    expect([...hiKeys].filter((key) => !enKeys.has(key))).toEqual([]);
-    expect([...enKeys].filter((key) => !hiKeys.has(key))).toEqual([]);
-  });
-
-  it('has no empty Hindi values', () => {
-    for (const [key, value] of Object.entries(MESSAGES.hi)) {
+  it('has a complete English dictionary', () => {
+    expect(Object.keys(MESSAGES.en).length).toBeGreaterThan(100);
+    for (const [key, value] of Object.entries(MESSAGES.en)) {
       expect(value.trim().length, key).toBeGreaterThan(0);
     }
   });
 
-  it('covers both languages', () => {
+  it('covers the only supported language', () => {
     for (const language of LANGUAGES) {
       expect(Object.keys(MESSAGES[language]).length).toBeGreaterThan(100);
     }

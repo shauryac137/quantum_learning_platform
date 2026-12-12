@@ -113,9 +113,10 @@ Security notes:
 
 ## 6. Progress, XP, and streaks
 
-- New users start at 20 XP, streak 0, no completed lessons.
+- New users start at 0 XP and streak 0; signing in updates the current streak to 1 for the active day. The legacy local default of 20 XP / 1 day is migrated to 0/0 so guests do not show fabricated progress.
 - Completing a course lesson awards the lesson's XP (`lesson.xp`) through the API and marks the lesson complete; the enrollment becomes `completed` when all published lessons in that course are complete.
 - The legacy local features award fixed XP (e.g. 40 for a scroll lesson, 25 for Bloch, etc.) and, when signed in, mirror the local progress to the server via `PUT /api/progress`. The server preserves the client's XP array/IDs but does not re-validate XP against a lesson catalog; the course completion endpoint is the authoritative course-progress path.
+- Guided lab practice awards 25 XP and the `lab-pilot` badge locally and syncs when signed in; it does not mark the lesson complete, so the lesson quiz remains the graded check.
 - Streaks update on login, `/api/progress`, `/api/progress/visit`, and course completion. `updateStreak` uses the IST date; same-day activity is idempotent, a one-day gap increments, and a larger gap resets to 1. Longest streak is monotonic.
 - The client's `mergeServerProgress` replaces `streakDays` with the server's current streak, so the server is authoritative for streak while the client remains authoritative for the local UI between syncs.
 
@@ -148,7 +149,7 @@ Admin actions are audit-logged with the acting admin id, action, target, and JSO
 - The database is created/seeded on first run (`seed: true` by default in `buildApp`). Set `ADMIN_EMAIL` / `ADMIN_PASSWORD` in production; if `ADMIN_PASSWORD` is absent and `NODE_ENV=production`, a random password is generated and printed to the console (and the admin must be reset). `server/data/app.db` is local/generated and should be gitignored.
 - Environment variables: `PORT`, `DATABASE_PATH`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `PUBLIC_APP_URL` (used in dev mail links), `ALLOWED_ORIGINS` (comma-separated; defaults include the Vite dev/preview ports), `ALLOW_DEV_MAIL=0` to disable the dev mail outbox, and `MAIL_LOG=0` to suppress mail body logging.
 - **9.4 Multi-instance and PostgreSQL boundary.** The current runtime is a single Node process: sessions live in SQLite, rate-limit counters and the hourly cleanup timer live in a per-process `Map`/`setInterval`, and the app assumes one writer. For more than one instance, move the database to PostgreSQL/MySQL, move rate-limit counters to Redis or a shared table, and use a shared session store or signed/rotating cookies. The schema is intentionally plain SQL, but it is not an automatic migration path: `node:sqlite` statements, `PRAGMA` usage, and the `ALTER TABLE ... ADD COLUMN` bootstrap migrations in `createDb` need an explicit migration tool (for example Drizzle/Prisma/Knex) and a database-specific dialect layer. Treat the SQLite file as a development/single-instance artifact, not a production data layer. Back up the SQLite file before any schema change; do not run two API instances against the same SQLite file on a network filesystem.
-- **9.5 Verification.** `npm test` covers the API, simulator, i18n, progress, and content-coverage units. `npm run test:e2e` starts an isolated API on 3101 and Vite on 5174 with a temporary database, then runs the Playwright learner/admin flow (signup, enroll, lesson quiz, lesson completion, Hindi, prerequisite locking, guided code lab, admin console). The Playwright suite is committed and does not reuse the local development database.
+- **9.5 Verification.** `npm test` covers the API, simulator, i18n, progress, and content-coverage units. `npm run test:e2e` starts an isolated API on 3101 and Vite on 5174 with a temporary database, then runs the Playwright learner/admin flow (signup, enroll, lesson quiz, lesson completion, prerequisite locking, guided code lab, admin console). The Playwright suite is committed and does not reuse the local development database.
 
 ## 10. Known limits / deliberate choices
 

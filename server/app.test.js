@@ -55,7 +55,7 @@ describe('Cute Qubit API', () => {
       .send({ name: 'Learner One', email: 'learner@example.com', password: 'Password123!' })
       .expect(201);
     expect(signup.body.user.role).toBe('learner');
-    expect(signup.body.progress.xp).toBe(20);
+    expect(signup.body.progress.xp).toBe(0);
 
     await request(app).post('/api/auth/signup')
       .send({ name: 'Learner One', email: 'learner@example.com', password: 'Password123!' })
@@ -83,7 +83,7 @@ describe('Cute Qubit API', () => {
 
         const complete = await completeLesson(agent, lessonId);
         expect(complete.body.progress.completedLessons).toContain(lessonId);
-        expect(complete.body.progress.xp).toBeGreaterThan(20);
+        expect(complete.body.progress.xp).toBeGreaterThanOrEqual(20);
 
         await agent.post('/api/lessons/does-not-exist/complete').expect(404);
 
@@ -178,12 +178,8 @@ describe('Cute Qubit API', () => {
         courseId: course.id,
         moduleId: firstModule.id,
         title: 'Admin Lesson',
-        titleHi: 'प्रशासन पाठ',
-        summaryHi: 'प्रशासन पाठ का सारांश।',
         body: 'Created by the admin test.',
-        bodyHi: 'हिंदी पाठ।',
         exercise: 'Complete the lesson.',
-        exerciseHi: 'हिंदी अभ्यास।',
         xp: 10,
       })
       .expect(201);
@@ -194,9 +190,6 @@ describe('Cute Qubit API', () => {
       .flatMap((mod) => mod.lessons)
       .find((lesson) => lesson.id === created.body.lesson.id);
     expect(createdLesson).toMatchObject({
-      titleHi: 'प्रशासन पाठ',
-      bodyHi: 'हिंदी पाठ।',
-      exerciseHi: 'हिंदी अभ्यास।',
       archived: false,
     });
 
@@ -232,8 +225,8 @@ describe('Cute Qubit API', () => {
     const target = learners.body.users.find((user) => user.email === 'reconcile@example.com');
     expect(target).toBeTruthy();
     const reconciled = await adminAgent.post(`/api/admin/users/${target.id}/reconcile`).expect(200);
-    expect(reconciled.body.canonicalXp).toBe(20);
-    expect(reconciled.body.progress.xp).toBe(20);
+    expect(reconciled.body.canonicalXp).toBe(0);
+    expect(reconciled.body.progress.xp).toBe(0);
 
     await adminAgent.put(`/api/admin/courses/${course.id}`)
       .send({ published: true, title: 'Quantum Foundations' })

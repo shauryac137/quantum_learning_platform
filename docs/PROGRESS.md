@@ -73,4 +73,4 @@ npm run build
 npm run test:e2e
 ```
 
-Latest recorded result: **37 Vitest tests passed** and **3 Playwright E2E tests passed** (isolated API on 3101 + Vite on 5174 + temp DB); typecheck and production build pass. The E2E flow covers signup → enroll → lesson quiz → lesson complete → Hindi, prerequisite locking, the guided code lab, and admin sign-in/console.
+Latest recorded result: **35 Vitest tests passed** and **3 Playwright E2E tests passed** (isolated API on 3101 + Vite on 5174 + temp DB); typecheck and production build pass. The E2E flow covers signup → enroll → lesson quiz → lesson complete, prerequisite locking, the guided code lab, and admin sign-in/console.

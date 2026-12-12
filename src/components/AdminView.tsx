@@ -62,10 +62,6 @@ const emptyLesson = {
   summary: '',
   body: '',
   exercise: '',
-  titleHi: '',
-  summaryHi: '',
-  bodyHi: '',
-  exerciseHi: '',
   labId: '',
   xp: 20,
   published: true,
@@ -217,10 +213,6 @@ export const AdminView: React.FC<AdminViewProps> = ({ lang, onBack }) => {
         summary: lessonForm.summary,
         body: lessonForm.body,
         exercise: lessonForm.exercise,
-        titleHi: lessonForm.titleHi,
-        summaryHi: lessonForm.summaryHi,
-        bodyHi: lessonForm.bodyHi,
-        exerciseHi: lessonForm.exerciseHi,
         labId: lessonForm.labId || null,
         xp: lessonForm.xp,
         published: lessonForm.published,
@@ -230,7 +222,6 @@ export const AdminView: React.FC<AdminViewProps> = ({ lang, onBack }) => {
     setLessonForm((prev) => ({
       ...prev,
       title: '', summary: '', body: '', exercise: '',
-      titleHi: '', summaryHi: '', bodyHi: '', exerciseHi: '',
       labId: '',
     }));
     const data = await api.adminCourse(detailCourseId);
@@ -598,26 +589,6 @@ export const AdminView: React.FC<AdminViewProps> = ({ lang, onBack }) => {
                         {t(lang, 'lessonExerciseLabel')}
                         <input value={lessonForm.exercise} onChange={(e) => setLessonForm({ ...lessonForm, exercise: e.target.value })} className="w-full px-3 py-2 rounded-xl bg-white/5 border border-white/10 text-xs" />
                       </label>
-                      <div className="md:col-span-2 border-t border-white/10 pt-3">
-                        <p className="text-[10px] font-black uppercase tracking-wide text-amber-200/80">{t(lang, 'hindiOptional')}</p>
-                        <p className="text-[10px] opacity-60">{t(lang, 'hindiOptionalHint')}</p>
-                      </div>
-                      <label className="space-y-1 text-xs font-bold">
-                        {t(lang, 'hindiTitleLabel')}
-                        <input value={lessonForm.titleHi} onChange={(e) => setLessonForm({ ...lessonForm, titleHi: e.target.value })} className="w-full px-3 py-2 rounded-xl bg-white/5 border border-white/10 text-xs" />
-                      </label>
-                      <label className="space-y-1 text-xs font-bold">
-                        {t(lang, 'hindiSummaryLabel')}
-                        <input value={lessonForm.summaryHi} onChange={(e) => setLessonForm({ ...lessonForm, summaryHi: e.target.value })} className="w-full px-3 py-2 rounded-xl bg-white/5 border border-white/10 text-xs" />
-                      </label>
-                      <label className="space-y-1 text-xs font-bold md:col-span-2">
-                        {t(lang, 'hindiBodyLabel')}
-                        <textarea value={lessonForm.bodyHi} onChange={(e) => setLessonForm({ ...lessonForm, bodyHi: e.target.value })} rows={4} className="w-full px-3 py-2 rounded-xl bg-white/5 border border-white/10 text-xs" />
-                      </label>
-                      <label className="space-y-1 text-xs font-bold md:col-span-2">
-                        {t(lang, 'hindiExerciseLabel')}
-                        <input value={lessonForm.exerciseHi} onChange={(e) => setLessonForm({ ...lessonForm, exerciseHi: e.target.value })} className="w-full px-3 py-2 rounded-xl bg-white/5 border border-white/10 text-xs" />
-                      </label>
                       <label className="space-y-1 text-xs font-bold">
                         {t(lang, 'lessonLabLabel')}
                         <input value={lessonForm.labId} placeholder="circuit" onChange={(e) => setLessonForm({ ...lessonForm, labId: e.target.value })} className="w-full px-3 py-2 rounded-xl bg-white/5 border border-white/10 text-xs" />
@@ -641,7 +612,6 @@ export const AdminView: React.FC<AdminViewProps> = ({ lang, onBack }) => {
                         <div key={lesson.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-xs">
                           <span>
                             <strong className="font-semibold">{lesson.title}</strong>
-                            {lesson.titleHi && <span className="ml-2 rounded-full bg-amber-400/10 px-1.5 py-0.5 text-[10px] font-bold text-amber-200">HI</span>}
                             {lesson.archived && <span className="ml-2 rounded-full bg-rose-400/10 px-1.5 py-0.5 text-[10px] font-bold text-rose-200">{t(lang, 'archived')}</span>}
                             <span className="opacity-60 ml-2">{lesson.xp} XP • {lesson.published ? t(lang, 'published') : t(lang, 'draft')}</span>
                           </span>

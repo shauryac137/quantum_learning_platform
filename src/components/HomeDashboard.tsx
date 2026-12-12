@@ -1,5 +1,5 @@
 import React from 'react';
-import { Flame, Compass, Cpu, Link2, Sparkles, ShieldAlert, Trophy, GraduationCap, Code2 } from 'lucide-react';
+import { Flame, Compass, Cpu, Link2, Sparkles, ShieldAlert, Trophy, GraduationCap, Code2, LogIn } from 'lucide-react';
 import { QubiMascot } from './QubiMascot';
 import { LessonCard } from './LessonCard';
 import { ProgressBar } from './ProgressBar';
@@ -27,37 +27,59 @@ export type PageId =
 interface HomeDashboardProps {
   lang: Language;
   progress: UserProgress;
+  user: { id: string; name: string; role: 'learner' | 'admin' } | null;
   onNavigate: (page: PageId) => void;
 }
 
-const LESSONS_META: { id: string; title: string; titleHi: string; subtitle: string; subtitleHi: string; icon: string; tint: 'peach' | 'lavender' | 'butter' | 'sky' }[] = [
-  { id: 'superposition', title: 'Superposition', titleHi: 'सुपरपोज़िशन', subtitle: 'Spinning the quantum coin before looking', subtitleHi: 'देखने से पहले क्वांटम सिक्का घुमाएँ', icon: '🪙', tint: 'butter' },
-  { id: 'entanglement', title: 'Entanglement', titleHi: 'एंटैंगलमेंट', subtitle: 'Qubi & friend linked across any distance', subtitleHi: 'क्यूबी और मित्र किसी भी दूरी पर जुड़े', icon: '🤝', tint: 'lavender' },
-  { id: 'interference', title: 'Interference', titleHi: 'व्यतिकरण', subtitle: 'Canceling wrong answers like sound waves', subtitleHi: 'ध्वनि तरंगों की तरह गलत उत्तर रद्द करें', icon: '🌊', tint: 'sky' },
-  { id: 'measurement', title: 'Measurement', titleHi: 'मापन', subtitle: 'Why checking collapses a qubit to 0 or 1', subtitleHi: 'जाँच से क्यूबिट 0 या 1 पर क्यों ढहता है', icon: '🎯', tint: 'peach' },
+const LESSONS_META: { id: string; title: string; subtitle: string; icon: string; tint: 'peach' | 'lavender' | 'butter' | 'sky' }[] = [
+  { id: 'superposition', title: 'Superposition', subtitle: 'Spinning the quantum coin before looking', icon: '🪙', tint: 'butter' },
+  { id: 'entanglement', title: 'Entanglement', subtitle: 'Qubi & friend linked across any distance', icon: '🤝', tint: 'lavender' },
+  { id: 'interference', title: 'Interference', subtitle: 'Canceling wrong answers like sound waves', icon: '🌊', tint: 'sky' },
+  { id: 'measurement', title: 'Measurement', subtitle: 'Why checking collapses a qubit to 0 or 1', icon: '🎯', tint: 'peach' },
 ];
 
-export const HomeDashboard: React.FC<HomeDashboardProps> = ({ lang, progress, onNavigate }) => {
+export const HomeDashboard: React.FC<HomeDashboardProps> = ({ lang, progress, user, onNavigate }) => {
   const lvl = getLevelInfo(progress.xp);
-  const levelTitle = lang === 'hi' ? lvl.titleHi : lvl.title;
+  const levelTitle = lvl.title;
   const completedSet = new Set(progress.completedLessons);
   const nextLesson = LESSONS_META.find((l) => !completedSet.has(l.id)) ?? LESSONS_META[0];
-  const nextLessonTitle = lang === 'hi' ? nextLesson.titleHi : nextLesson.title;
+  const nextLessonTitle = nextLesson.title;
 
-  const tools: { id: PageId; label: string; labelHi: string; desc: string; descHi: string; icon: React.ReactNode; tint: string }[] = [
-    { id: 'bloch', label: 'Bloch Sphere', labelHi: 'ब्लॉख स्फीयर', desc: 'Rotate 3D qubit state', descHi: '3D क्वबिट स्थिति घुमाएँ', icon: <Compass size={18} />, tint: 'tint-sky' },
-    { id: 'circuit', label: 'Circuit Lab', labelHi: 'सर्किट लैब', desc: 'Drag & drop gates', descHi: 'गेट्स खींचें और डालें', icon: <Cpu size={18} />, tint: 'tint-butter' },
-    { id: 'entanglement', label: 'Entanglement', labelHi: 'एंटैंगलमेंट', desc: 'Bell pair experiments', descHi: 'बेल जोड़ा प्रयोग', icon: <Link2 size={18} />, tint: 'tint-lavender' },
-    { id: 'algorithms', label: 'Algorithms', labelHi: 'एल्गोरिदम', desc: "Grover, Deutsch-Jozsa, Shor's", descHi: 'ग्रोवर, ड्यू-जोज़ा, शोर', icon: <Sparkles size={18} />, tint: 'tint-peach' },
-        { id: 'codelab', label: 'Code Lab', labelHi: 'कोड लैब', desc: 'Guided Qiskit checks', descHi: 'गाइडेड Qiskit जाँच', icon: <Code2 size={18} />, tint: 'tint-sky' },
-        { id: 'challenges', label: 'Challenges', labelHi: 'चुनौतियाँ', desc: 'Puzzles & star ratings', descHi: 'पहेलियाँ और तारा रेटिंग', icon: <Trophy size={18} />, tint: 'tint-butter' },
-    { id: 'noise', label: 'Noise Simulator', labelHi: 'शोर सिम्युलेटर', desc: 'Pauli & QEC demo', descHi: 'पॉली और QEC डेमो', icon: <ShieldAlert size={18} />, tint: 'tint-sky' },
+  const tools: { id: PageId; label: string; desc: string; icon: React.ReactNode; tint: string }[] = [
+    { id: 'bloch', label: 'Bloch Sphere', desc: 'Rotate 3D qubit state', icon: <Compass size={18} />, tint: 'tint-sky' },
+    { id: 'circuit', label: 'Circuit Lab', desc: 'Drag & drop gates', icon: <Cpu size={18} />, tint: 'tint-butter' },
+    { id: 'entanglement', label: 'Entanglement', desc: 'Bell pair experiments', icon: <Link2 size={18} />, tint: 'tint-lavender' },
+    { id: 'algorithms', label: 'Algorithms', desc: "Grover, Deutsch-Jozsa, Shor's", icon: <Sparkles size={18} />, tint: 'tint-peach' },
+    { id: 'codelab', label: 'Code Lab', desc: 'Guided Qiskit checks', icon: <Code2 size={18} />, tint: 'tint-sky' },
+    { id: 'challenges', label: 'Challenges', desc: 'Puzzles & star ratings', icon: <Trophy size={18} />, tint: 'tint-butter' },
+    { id: 'noise', label: 'Noise Simulator', desc: 'Pauli & QEC demo', icon: <ShieldAlert size={18} />, tint: 'tint-sky' },
   ];
 
   return (
-    <div className="space-y-6">
-      {/* Top Hero Row: Continue Learning + Daily Streak */}
-      <div className="grid lg:grid-cols-12 gap-5">
+      <div className="space-y-6">
+        {!user && (
+          <div className="rounded-2xl border border-amber-400/40 bg-amber-500/10 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex items-start gap-3">
+              <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-amber-400/20 text-amber-700 dark:text-amber-200">
+                <LogIn size={20} />
+              </span>
+              <div>
+                <div className="text-sm font-black">{t(lang, 'guestModeLabel')}</div>
+                <p className="text-xs leading-5 opacity-80">{t(lang, 'guestModeBody')}</p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => onNavigate('auth')}
+              className="shrink-0 rounded-full bg-amber-400 px-4 py-2 text-xs font-black text-[#07090D]"
+            >
+              {t(lang, 'guestCta')}
+            </button>
+          </div>
+        )}
+
+        {/* Top Hero Row: Continue Learning + Daily Streak */}
+        <div className="grid lg:grid-cols-12 gap-5">
         <div className="lg:col-span-8 sage-card p-6 flex flex-col sm:flex-row items-center justify-between gap-5">
           <div className="space-y-2.5 flex-1">
             <span className="inline-block px-3 py-1 rounded-full text-xs font-bold tint-peach text-[#1E2A26] dark:text-slate-100">
@@ -192,8 +214,8 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({ lang, progress, on
                   {tool.icon}
                 </span>
                 <div>
-                  <strong className="block text-sm font-bold">{lang === 'hi' ? tool.labelHi : tool.label}</strong>
-                                    <span className="text-xs opacity-75">{lang === 'hi' ? tool.descHi : tool.desc}</span>
+                  <strong className="block text-sm font-bold">{tool.label}</strong>
+                                                      <span className="text-xs opacity-75">{tool.desc}</span>
                 </div>
               </button>
             ))}

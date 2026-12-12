@@ -12,7 +12,7 @@ CREATE TABLE IF NOT EXISTS users (
   password_hash TEXT NOT NULL,
   name TEXT NOT NULL,
   role TEXT NOT NULL DEFAULT 'learner' CHECK (role IN ('learner','admin')),
-  language TEXT NOT NULL DEFAULT 'en' CHECK (language IN ('en','hi')),
+  language TEXT NOT NULL DEFAULT 'en' CHECK (language = 'en'),
   is_active INTEGER NOT NULL DEFAULT 1,
   created_at TEXT NOT NULL,
   last_login_at TEXT,
@@ -149,10 +149,6 @@ export function createDb(dbPath = path.join(__dirname, 'data', 'app.db')) {
   const addColumn = (table, name, ddl) => {
     if (!columns(table).has(name)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${ddl}`);
   };
-  addColumn('lessons', 'title_hi', "title_hi TEXT NOT NULL DEFAULT ''");
-  addColumn('lessons', 'summary_hi', "summary_hi TEXT NOT NULL DEFAULT ''");
-  addColumn('lessons', 'body_hi', "body_hi TEXT NOT NULL DEFAULT ''");
-  addColumn('lessons', 'exercise_hi', "exercise_hi TEXT NOT NULL DEFAULT ''");
   addColumn('lessons', 'archived', 'archived INTEGER NOT NULL DEFAULT 0');
   addColumn('courses', 'archived', 'archived INTEGER NOT NULL DEFAULT 0');
   addColumn('courses', 'prerequisite_course_ids', "prerequisite_course_ids TEXT NOT NULL DEFAULT '[]'");

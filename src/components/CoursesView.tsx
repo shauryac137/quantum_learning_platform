@@ -13,9 +13,9 @@ import { api, type CourseDetail, type CourseSummary, type Enrollment, type Lesso
 import type { UserProgress } from '../data/progress';
 import type { Language } from '../data/i18n';
 import { t } from '../data/i18n';
-import { courseText } from '../data/contentHi';
 import type { PageId } from './HomeDashboard';
 import { LessonStudyView } from './LessonStudyView';
+import { LabSession } from './LabSession';
 
 interface CoursesViewProps {
   lang: Language;
@@ -27,6 +27,7 @@ interface CoursesViewProps {
   onSelectCourse: (id: string | null) => void;
   onEnroll: (courseId: string) => Promise<void>;
   onLessonComplete: (data: LessonCompleteResponse) => void;
+  onPracticeComplete: (lessonId: string) => void;
   onRequireLogin: (courseId: string) => void;
   onNavigate: (page: PageId) => void;
   onOpenCourseBook: (courseId: string) => void;
@@ -53,6 +54,7 @@ export const CoursesView: React.FC<CoursesViewProps> = ({
   onSelectCourse,
   onEnroll,
   onLessonComplete,
+  onPracticeComplete,
   onRequireLogin,
   onNavigate,
   onOpenCourseBook,
@@ -65,6 +67,7 @@ export const CoursesView: React.FC<CoursesViewProps> = ({
   const [enrollError, setEnrollError] = useState<string | null>(null);
   const [openLessonId, setOpenLessonId] = useState<string | null>(null);
   const [testLessonId, setTestLessonId] = useState<string | null>(null);
+  const [labLessonId, setLabLessonId] = useState<string | null>(null);
 
   const prerequisiteCourse = (id: string) => catalog.find((course) => course.id === id);
   const missingPrerequisites = (course: CourseSummary) =>
@@ -109,7 +112,7 @@ export const CoursesView: React.FC<CoursesViewProps> = ({
       .filter((course) => levelFilter === 'all' || course.level === levelFilter)
       .filter((course) => {
         if (!q) return true;
-        const text = courseText(course, lang);
+        const text = course;
         return `${text.title} ${text.description} ${text.topic}`.toLowerCase().includes(q);
       })
       .sort((a, b) => LEVEL_ORDER[a.level] - LEVEL_ORDER[b.level] || a.title.localeCompare(b.title));
@@ -123,14 +126,39 @@ export const CoursesView: React.FC<CoursesViewProps> = ({
   useEffect(() => {
     setOpenLessonId(null);
     setTestLessonId(null);
+    setLabLessonId(null);
   }, [selectedCourseId]);
 
   useEffect(() => {
     setTestLessonId(null);
   }, [openLessonId]);
 
+  useEffect(() => {
+    setLabLessonId(null);
+  }, [openLessonId]);
+
   const openLesson = openLessonId ? allLessons.find((lesson) => lesson.id === openLessonId) ?? null : null;
   const openTestLesson = testLessonId ? allLessons.find((lesson) => lesson.id === testLessonId) ?? null : null;
+  const openLabLesson = labLessonId ? allLessons.find((lesson) => lesson.id === labLessonId) ?? null : null;
+  if (openLabLesson && detail) {
+    return (
+      <LabSession
+        key={`lab-${openLabLesson.id}`}
+        lesson={{ ...openLabLesson, labId: openLabLesson.labId ?? 'circuit' }}
+        courseTitle={detail.course.title}
+        courseLevel={detail.course.level}
+        lang={lang}
+        user={user}
+        progress={progress}
+        onBack={() => setLabLessonId(null)}
+        onOpenTest={() => {
+          setLabLessonId(null);
+          setTestLessonId(openLabLesson.id);
+        }}
+        onPracticeComplete={onPracticeComplete}
+      />
+    );
+  }
   if (openTestLesson && detail) {
     return (
       <LessonStudyView
@@ -145,7 +173,8 @@ export const CoursesView: React.FC<CoursesViewProps> = ({
         onBackToTheory={() => setTestLessonId(null)}
         onBack={() => setTestLessonId(null)}
         onComplete={onLessonComplete}
-        onNavigate={onNavigate}
+        onOpenLab={() => {}}
+        onSignIn={() => onNavigate('auth')}
       />
     );
   }
@@ -161,7 +190,8 @@ export const CoursesView: React.FC<CoursesViewProps> = ({
         progress={progress}
         onBack={() => setOpenLessonId(null)}
         onComplete={onLessonComplete}
-        onNavigate={onNavigate}
+        onOpenLab={(lesson) => setLabLessonId(lesson.id)}
+        onSignIn={() => onNavigate('auth')}
         onOpenTest={() => setTestLessonId(openLesson.id)}
       />
     );
@@ -187,7 +217,7 @@ export const CoursesView: React.FC<CoursesViewProps> = ({
 
   function downloadCoursePack() {
     if (!detail) return;
-    const course = courseText(detail.course, lang);
+    const course = detail.course;
     const lines = [
       `# ${course.title}`,
       '',
@@ -243,11 +273,11 @@ export const CoursesView: React.FC<CoursesViewProps> = ({
                     <span className="px-2.5 py-1 rounded-full bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30 dark:border-amber-400/30">
                       {t(lang, `level${detail.course.level[0].toUpperCase()}${detail.course.level.slice(1)}`)}
                     </span>
-                    <span className="opacity-70">{courseText(detail.course, lang).topic}</span>
+                    <span className="opacity-70">{detail.course.topic}</span>
                     <span className="opacity-70">{completedCount}/{totalCount} {t(lang, 'lessons')}</span>
                   </div>
-                  <h2 className="text-2xl sm:text-3xl font-black">{courseText(detail.course, lang).title}</h2>
-                  <p className="text-sm opacity-80 max-w-3xl leading-relaxed">{courseText(detail.course, lang).description}</p>
+                  <h2 className="text-2xl sm:text-3xl font-black">{detail.course.title}</h2>
+                  <p className="text-sm opacity-80 max-w-3xl leading-relaxed">{detail.course.description}</p>
                 </div>
                 <div className="flex flex-col items-end gap-2">
                   {selectedEnrollment ? (
@@ -344,7 +374,7 @@ export const CoursesView: React.FC<CoursesViewProps> = ({
 
               <section className="sage-card p-5 sm:p-6 space-y-4 min-w-0">
                 <div className="rounded-2xl border border-amber-400/30 bg-amber-500/10 p-4">
-                  <div className="flex items-center gap-2 text-xs font-black uppercase tracking-wider text-amber-200 mb-1.5">
+                  <div className="flex items-center gap-2 text-xs font-black uppercase tracking-wider text-amber-700 dark:text-amber-200 mb-1.5">
                     <BookOpen size={14} /> {t(lang, 'studyMode')}
                   </div>
                   <p className="text-sm leading-6">{t(lang, 'studyModeHint')}</p>
@@ -357,7 +387,7 @@ export const CoursesView: React.FC<CoursesViewProps> = ({
                     disabled={!allLessons[0]}
                     className="rounded-2xl border border-amber-400/40 bg-amber-400/10 p-4 text-left hover:bg-amber-400/20 transition disabled:opacity-50"
                   >
-                    <div className="text-[11px] font-black uppercase tracking-wider text-amber-200 mb-1">{t(lang, 'startLearning')}</div>
+                    <div className="text-[11px] font-black uppercase tracking-wider text-amber-700 dark:text-amber-200 mb-1">{t(lang, 'startLearning')}</div>
                     <div className="text-sm font-black">{allLessons[0] ? allLessons[0].title : t(lang, 'noCourses')}</div>
                     <div className="mt-1 text-[11px] opacity-70">{t(lang, 'studyModeHintShort')}</div>
                   </button>
@@ -366,7 +396,7 @@ export const CoursesView: React.FC<CoursesViewProps> = ({
                     onClick={() => onNavigate('challenges')}
                     className="rounded-2xl border border-sky-400/40 bg-sky-500/10 p-4 text-left hover:bg-sky-500/20 transition"
                   >
-                    <div className="text-[11px] font-black uppercase tracking-wider text-sky-200 mb-1">{t(lang, 'quizzes')}</div>
+                    <div className="text-[11px] font-black uppercase tracking-wider text-sky-700 dark:text-sky-200 mb-1">{t(lang, 'quizzes')}</div>
                     <div className="text-sm font-black">{t(lang, 'quizPractice')}</div>
                     <div className="mt-1 text-[11px] opacity-70">{t(lang, 'quizPracticeHint')}</div>
                   </button>
@@ -478,7 +508,7 @@ export const CoursesView: React.FC<CoursesViewProps> = ({
             const enrolled = enrolledIds.has(course.id);
             const lockedPrereqs = missingPrerequisites(course);
             const locked = lockedPrereqs.length > 0 && !enrolled;
-            const details = courseText(course, lang);
+            const details = course;
             return (
               <article key={course.id} className="sage-card p-5 flex flex-col gap-3 hover:-translate-y-0.5 transition">
                 <div className="flex items-start justify-between gap-3">

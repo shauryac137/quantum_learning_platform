@@ -32,6 +32,7 @@ import { CircuitCanvas } from './components/CircuitCanvas';
 import { CoursesView } from './components/CoursesView';
 import { EntanglementPlayground } from './components/EntanglementPlayground';
 import { GlossaryTutorView } from './components/GlossaryTutorView';
+import { GuestLock } from './components/GuestLock';
 import { HomeDashboard, type PageId } from './components/HomeDashboard';
 import { LandingHero } from './components/LandingHero';
 import { NoiseSimulator } from './components/NoiseSimulator';
@@ -41,7 +42,7 @@ import { ProgressView } from './components/ProgressView';
 import { QubiMascot } from './components/QubiMascot';
 import { ScrollLessons } from './components/ScrollLessons';
 import { SettingsView } from './components/SettingsView';
-import { t, type Language } from './data/i18n';
+import { t } from './data/i18n';
 import { api, type CourseSummary, type Enrollment, type LessonCompleteResponse, type MeResponse, type User } from './lib/api';
 import {
   getDefaultProgress,
@@ -104,7 +105,6 @@ const PAGE_IDS = [
 ] as const satisfies readonly PageId[];
 
 const THEME_KEY = 'cute_qubit_theme';
-const LANG_KEY = 'cute_qubit_lang';
 const LAB_KEY = 'cute_qubit_lab_v1';
 const GATE_TYPES = new Set<CircuitOp['gate']>([
   'H', 'X', 'Y', 'Z', 'S', 'T', 'RX', 'RY', 'RZ', 'CNOT', 'CZ', 'SWAP', 'MEASURE',
@@ -256,13 +256,7 @@ export function App() {
       return 'sage';
     }
   });
-  const [lang, setLang] = useState<Language>(() => {
-      try {
-        return window.localStorage.getItem(LANG_KEY) === 'hi' ? 'hi' : 'en';
-      } catch {
-        return 'en';
-      }
-    });
+  const lang = 'en';
     const [searchQuery, setSearchQuery] = useState('');
     const [guestProgress] = useState<UserProgress>(() => loadProgress());
     const [progress, setProgress] = useState<UserProgress>(guestProgress);
@@ -322,7 +316,6 @@ export function App() {
               setUser(data.user);
               setProgress(mergeServerProgress(data.progress, data.stats));
               setEnrollments(data.enrollments);
-              setLang(data.user.language === 'hi' ? 'hi' : 'en');
             })
             .catch(() => {
               if (!cancelled) setUser(null);
@@ -348,7 +341,7 @@ export function App() {
       document.documentElement.setAttribute('data-theme', theme);
     }, [theme]);
 
-    // Persist theme and language; also mirror the language on <html>.
+    // Persist theme; the UI is always English.
     useEffect(() => {
       try {
         window.localStorage.setItem(THEME_KEY, theme);
@@ -357,34 +350,6 @@ export function App() {
       }
     }, [theme]);
 
-    useEffect(() => {
-      try {
-        window.localStorage.setItem(LANG_KEY, lang);
-      } catch {
-        // Ignore storage failures; the language still applies for this session.
-      }
-    }, [lang]);
-
-    useEffect(() => {
-          document.documentElement.lang = lang;
-        }, [lang]);
-
-        useEffect(() => {
-          document.title = t(lang, 'metaTitle');
-          const meta = document.querySelector('meta[name="description"]');
-          if (meta) meta.setAttribute('content', t(lang, 'metaDescription'));
-        }, [lang]);
-
-        // Keep other open tabs in sync when language changes in one tab.
-        useEffect(() => {
-          const onStorage = (event: StorageEvent) => {
-            if (event.key === LANG_KEY && (event.newValue === 'en' || event.newValue === 'hi')) {
-              setLang(event.newValue);
-            }
-          };
-          window.addEventListener('storage', onStorage);
-          return () => window.removeEventListener('storage', onStorage);
-        }, []);
 
     // Persist progress and surface storage failures instead of silently dropping them.
     useEffect(() => {
@@ -500,6 +465,17 @@ export function App() {
       });
     };
 
+    const labPracticeRef = useRef<Set<string>>(new Set());
+    const handleLabPractice = (lessonId: string) => {
+      if (labPracticeRef.current.has(lessonId)) return;
+      labPracticeRef.current.add(lessonId);
+      applyLocalProgress((prev) => ({
+        ...prev,
+        xp: prev.xp + 25,
+        unlockedBadges: grantBadge(prev, 'lab-pilot'),
+      }));
+    };
+
     const handleQuizPassed = (quizId: string, xp: number) => {
       applyLocalProgress((prev) => {
         if (prev.completedQuizzes.includes(quizId)) return prev;
@@ -568,21 +544,21 @@ export function App() {
       e.preventDefault();
       const q = searchQuery.trim().toLowerCase();
             if (!q) return;
-            if (q.includes('home') || q.includes('dashboard') || q.includes('होम') || q.includes('डैशबोर्ड')) setPage('home');
-                  else if (q.includes('admin') || q.includes('एडमिन')) setPage('admin');
-                  else if (q.includes('course') || q.includes('कोर्स')) setPage('courses');
-                  else if (q.includes('learn') || q.includes('lesson') || q.includes('सीखें') || q.includes('पाठ')) setPage('learn');
-            else if (q.includes('bloch') || q.includes('ब्लॉख')) setPage('bloch');
-            else if (q.includes('circuit') || q.includes('सर्किट')) setPage('circuit');
-            else if (q.includes('entangl') || q.includes('bell') || q.includes('एंटैंगलमेंट') || q.includes('बेल')) setPage('entanglement');
-            else if (q.includes('qiskit') || q.includes('code lab') || q.includes('कोड लैब')) setPage('codelab');
-            else if (q.includes('grover') || q.includes('shor') || q.includes('deutsch') || q.includes('algo') || q.includes('ग्रोवर') || q.includes('एल्गोरिदम')) setPage('algorithms');
-            else if (q.includes('noise') || q.includes('error') || q.includes('शोर') || q.includes('त्रुटि')) setPage('noise');
-            else if (q.includes('quiz') || q.includes('puzzle') || q.includes('challenge') || q.includes('क्विज़') || q.includes('पज़ल') || q.includes('चुनौती')) setPage('challenges');
-            else if (q.includes('progress') || q.includes('streak') || q.includes('badge') || q.includes('प्रगति') || q.includes('स्ट्रीक') || q.includes('बैज')) setPage('progress');
-            else if (q.includes('settings') || q.includes('preference') || q.includes('theme') || q.includes('language') || q.includes('सेटिंग') || q.includes('पसंद') || q.includes('थीम') || q.includes('भाषा')) setPage('settings');
-            else if (q.includes('glossary') || q.includes('term') || q.includes('tutor') || q.includes('dictionary') || q.includes('शब्दकोश') || q.includes('शब्द') || q.includes('ट्यूटर')) setPage('glossary');
-            else if (q.includes('superposition') || q.includes('interference') || q.includes('measure') || q.includes('सुपरपोज़िशन') || q.includes('व्यतिकरण') || q.includes('मापन')) setPage('learn');
+            if (q.includes('home') || q.includes('dashboard')) setPage('home');
+                  else if (q.includes('admin')) setPage('admin');
+                  else if (q.includes('course')) setPage('courses');
+                  else if (q.includes('learn') || q.includes('lesson')) setPage('learn');
+            else if (q.includes('bloch')) setPage('bloch');
+            else if (q.includes('circuit')) setPage('circuit');
+            else if (q.includes('entangl') || q.includes('bell')) setPage('entanglement');
+            else if (q.includes('qiskit') || q.includes('code lab')) setPage('codelab');
+            else if (q.includes('grover') || q.includes('shor') || q.includes('deutsch') || q.includes('algo')) setPage('algorithms');
+            else if (q.includes('noise') || q.includes('error')) setPage('noise');
+            else if (q.includes('quiz') || q.includes('puzzle') || q.includes('challenge')) setPage('challenges');
+            else if (q.includes('progress') || q.includes('streak') || q.includes('badge')) setPage('progress');
+            else if (q.includes('settings') || q.includes('preference') || q.includes('theme')) setPage('settings');
+            else if (q.includes('glossary') || q.includes('term') || q.includes('tutor') || q.includes('dictionary')) setPage('glossary');
+            else if (q.includes('superposition') || q.includes('interference') || q.includes('measure')) setPage('learn');
             else setPage('glossary');
     };
 
@@ -590,7 +566,6 @@ export function App() {
     setUser(data.user);
     setProgress(mergeServerProgress(data.progress, data.stats));
     setEnrollments(data.enrollments);
-    setLang(data.user.language === 'hi' ? 'hi' : 'en');
     setInLanding(false);
     if (pendingCourseId) {
       setSelectedCourseId(pendingCourseId);
@@ -643,15 +618,6 @@ export function App() {
     setInLanding(false);
   };
 
-  const handleLangChange = (next: Language) => {
-    setLang(next);
-    if (user) {
-      api.setLanguage(next)
-        .then(({ user: updated }) => setUser(updated))
-        .catch(() => undefined);
-    }
-  };
-
   const resetLocalProgress = () => {
     applyLocalProgress((prev) => ({
       ...getDefaultProgress(),
@@ -660,7 +626,7 @@ export function App() {
   };
 
   const lvl = getLevelInfo(progress.xp);
-  const levelTitle = lang === 'hi' ? lvl.titleHi : lvl.title;
+  const levelTitle = lvl.title;
 
   if (booting || authLoading) {
     return (
@@ -840,17 +806,7 @@ export function App() {
                                       <span className="hidden sm:inline">{t(lang, 'signIn')}</span>
                                     </button>
                                   )}
-                                  {/* Language Toggle */}
-                  <button
-                    type="button"
-                    onClick={() => handleLangChange(lang === 'en' ? 'hi' : 'en')}
-                    className="px-3.5 py-1.5 rounded-full text-xs font-bold bg-[var(--sage-card-alt)] border border-[var(--sage-border)] hover:border-[#1F5A4A]"
-                    aria-label={`${lang === 'en' ? 'English / हिंदी' : 'हिंदी / English'} — toggle language`}
-                  >
-                    {lang === 'en' ? 'English / हिंदी' : 'हिंदी / English'}
-                  </button>
-
-                  {/* Site Theme Toggle */}
+                                  {/* Site Theme Toggle */}
                   <button
                     type="button"
                     onClick={() => setTheme((th) => (th === 'sage' ? 'dark' : 'sage'))}
@@ -890,8 +846,9 @@ export function App() {
                                                                                                                                                             selectedCourseId={selectedCourseId}
                                                                                                                                                             onSelectCourse={setSelectedCourseId}
                                                                                                                                                             onEnroll={handleEnroll}
-                                                                                                                                                            onLessonComplete={handleLessonComplete}
-                                                                                                                                                            onRequireLogin={(courseId) => {
+                                                                                                                                                                                        onLessonComplete={handleLessonComplete}
+                                                                                                                                                                                        onPracticeComplete={handleLabPractice}
+                                                                                                                                                                                        onRequireLogin={(courseId) => {
                                                                                                                                                               setPendingCourseId(courseId);
                                                                                                                                                               setPage('auth');
                                                                                                                                                             }}
@@ -918,8 +875,8 @@ export function App() {
                                                                               ))}
 
                                                                             {page === 'home' && (
-                      <HomeDashboard lang={lang} progress={progress} onNavigate={setPage} />
-                    )}
+                                                                                                  <HomeDashboard lang={lang} progress={progress} user={user} onNavigate={setPage} />
+                                                                                                )}
 
                     {page === 'learn' && (
                       <ScrollLessons
@@ -1039,7 +996,17 @@ export function App() {
                       />
                     )}
 
-                    {page === 'progress' && <ProgressView lang={lang} progress={progress} />}
+                    {page === 'progress' && (
+                      user ? (
+                        <ProgressView lang={lang} progress={progress} user={user} />
+                      ) : (
+                        <GuestLock
+                          lang={lang}
+                          onSignIn={() => setPage('auth')}
+                          onContinue={() => setPage('home')}
+                        />
+                      )
+                    )}
 
                     {page === 'glossary' && (
                       <GlossaryTutorView
@@ -1055,7 +1022,6 @@ export function App() {
                         lang={lang}
                         progress={progress}
                         onToggleTheme={() => setTheme((th) => (th === 'sage' ? 'dark' : 'sage'))}
-                        onChangeLang={handleLangChange}
                                                 onToggleReducedMotion={() =>
                                                   setProgress((prev) => ({
                                                     ...prev,

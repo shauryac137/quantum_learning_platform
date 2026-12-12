@@ -8,11 +8,12 @@ import { QubiMascot } from './QubiMascot';
 interface ProgressViewProps {
   lang: Language;
   progress: UserProgress;
+  user: { id: string; name: string; role: 'learner' | 'admin' } | null;
 }
 
-export const ProgressView: React.FC<ProgressViewProps> = ({ lang, progress }) => {
+export const ProgressView: React.FC<ProgressViewProps> = ({ lang, progress, user }) => {
   const lvl = getLevelInfo(progress.xp);
-  const levelTitle = lang === 'hi' ? lvl.titleHi : lvl.title;
+    const levelTitle = lvl.title;
 
   return (
     <div className="space-y-6">
@@ -53,8 +54,8 @@ export const ProgressView: React.FC<ProgressViewProps> = ({ lang, progress }) =>
           <div className="circuit-glow-panel px-8 py-4 flex flex-col items-center">
             <QubiMascot mood="cheering" size={96} className="qubi-float" />
             <span className="text-xs font-bold text-amber-300 mt-1">
-              Progress saved automatically!
-            </span>
+                          {user ? 'Progress saved automatically!' : 'Guest progress is saved on this device.'}
+                        </span>
           </div>
         </div>
       </div>
@@ -94,8 +95,8 @@ export const ProgressView: React.FC<ProgressViewProps> = ({ lang, progress }) =>
 
                                     <div>
                                       <span className="text-[11px] font-bold">{t(lang, 'nodeLabel', { number: idx + 1 })}</span>
-                                      <h4 className="font-extrabold text-sm">{lang === 'hi' ? node.titleHi : node.title}</h4>
-                                      <p className="text-xs mt-1">{lang === 'hi' ? node.descHi : node.desc}</p>
+                                      <h4 className="font-extrabold text-sm">{node.title}</h4>
+                                                                            <p className="text-xs mt-1">{node.desc}</p>
                                     </div>
               </div>
             );
@@ -120,8 +121,8 @@ export const ProgressView: React.FC<ProgressViewProps> = ({ lang, progress }) =>
               >
                 <span className="text-2xl">{b.icon}</span>
                 <div>
-                  <div className="text-sm font-extrabold">{lang === 'hi' ? b.nameHi : b.name}</div>
-                                    <div className="text-xs">{lang === 'hi' ? b.descHi : b.desc}</div>
+                  <div className="text-sm font-extrabold">{b.name}</div>
+                                                      <div className="text-xs">{b.desc}</div>
                 </div>
               </div>
             );

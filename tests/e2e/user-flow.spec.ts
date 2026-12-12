@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-test('learner signs up, enrolls, completes a lesson, and switches to Hindi', async ({ page }) => {
+test('learner signs up, enrolls, and completes a lesson in English', async ({ page }) => {
   const email = `e2e-${Date.now()}@example.com`;
 
   await page.goto('/#/auth');
@@ -11,22 +11,17 @@ test('learner signs up, enrolls, completes a lesson, and switches to Hindi', asy
   await page.getByRole('button', { name: 'Create account' }).click();
 
   await expect(page).toHaveURL(/#\/courses/);
-  await expect(page.getByRole('heading', { name: /courses|कोर्स/i }).first()).toBeVisible();
-
+  await expect(page.getByRole('heading', { name: /courses/ }).first()).toBeVisible();
   await page.getByRole('button', { name: 'Enroll' }).first().click();
   await expect(page.getByText('Enrolled', { exact: true }).first()).toBeVisible();
-  await expect(page.getByText(/0\/4 lessons|0\/4 पाठ/).first()).toBeVisible();
+  await expect(page.getByText('0/4 lessons').first()).toBeVisible();
 
   await page.getByRole('radio', { name: /Puts it into an equal superposition/ }).check();
   await page.getByRole('radio', { name: /It changes hidden phases/ }).check();
   await page.getByRole('button', { name: 'Check answers' }).click();
   await expect(page.getByText(/Lesson quiz passed/)).toBeVisible();
   await page.getByRole('button', { name: 'Mark lesson complete' }).first().click();
-  await expect(page.getByText(/1\/4 lessons|1\/4 पाठ/).first()).toBeVisible();
-
-  await page.locator('button').filter({ hasText: /English \/ हिंदी|हिंदी \/ English/ }).first().click();
-  await expect(page.locator('body')).toContainText('कोर्स');
-  await expect(page.locator('body')).toContainText('पाठ');
+  await expect(page.getByText('1/4 lessons').first()).toBeVisible();
 });
 
 test('prerequisites gate a course and the guided code lab runs', async ({ page }) => {
@@ -61,6 +56,6 @@ test('an admin can sign in and open the console', async ({ browser }) => {
 
   await expect(page).toHaveURL(/#\/courses/);
   await page.goto('/#/admin');
-  await expect(page.getByText(/admin console|एडमिन कंसोल/i)).toBeVisible();
-  await expect(page.getByText(/users|उपयोगकर्ता/i).first()).toBeVisible();
+  await expect(page.getByText(/admin console/).first()).toBeVisible();
+  await expect(page.getByText(/users/).first()).toBeVisible();
 });

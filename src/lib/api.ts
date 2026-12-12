@@ -5,7 +5,6 @@ export type User = {
   email: string;
   name: string;
   role: 'learner' | 'admin';
-  language: 'en' | 'hi';
   isActive: boolean;
   createdAt: string;
   lastLoginAt: string | null;
@@ -60,10 +59,6 @@ export type Lesson = {
   labId: string | null;
   published: boolean;
   archived?: boolean;
-  titleHi?: string;
-  summaryHi?: string;
-  bodyHi?: string;
-  exerciseHi?: string;
 };
 
 export type Module = {
@@ -118,7 +113,6 @@ export type AdminUser = {
   email: string;
   name: string;
   role: 'learner' | 'admin';
-  language: 'en' | 'hi';
   isActive: boolean;
   createdAt: string;
   lastLoginAt: string | null;
@@ -209,8 +203,6 @@ export const api = {
   resendVerification: (email: string) =>
     apiFetch<{ ok: true }>('/auth/resend-verification', { method: 'POST', body: JSON.stringify({ email }) }),
   logout: () => apiFetch<void>('/auth/logout', { method: 'POST' }),
-  setLanguage: (language: 'en' | 'hi') =>
-    apiFetch<{ user: User }>('/auth/language', { method: 'PATCH', body: JSON.stringify({ language }) }),
   catalog: () => apiFetch<{ courses: CourseSummary[] }>('/catalog'),
   course: (id: string) => apiFetch<CourseDetail>(`/courses/${encodeURIComponent(id)}`),
   lessonQuiz: (id: string) => apiFetch<{ quiz: LessonQuiz }>(`/lessons/${encodeURIComponent(id)}/quiz`),

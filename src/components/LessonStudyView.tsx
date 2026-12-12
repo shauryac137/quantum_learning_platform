@@ -13,7 +13,6 @@ import { api, type LessonCompleteResponse, type LessonQuiz } from '../lib/api';
 import type { UserProgress } from '../data/progress';
 import type { Language } from '../data/i18n';
 import { t } from '../data/i18n';
-import type { PageId } from './HomeDashboard';
 
 interface LessonStudyViewProps {
   lesson: {
@@ -32,7 +31,8 @@ interface LessonStudyViewProps {
   progress: UserProgress;
   onBack: () => void;
   onComplete: (data: LessonCompleteResponse) => void;
-  onNavigate: (page: PageId) => void;
+  onOpenLab: (lesson: LessonStudyViewProps['lesson']) => void;
+  onSignIn: () => void;
   testOnly?: boolean;
   onBackToTheory?: () => void;
   onOpenTest?: () => void;
@@ -49,7 +49,8 @@ export const LessonStudyView: React.FC<LessonStudyViewProps> = ({
   progress,
   onBack,
   onComplete,
-  onNavigate,
+  onOpenLab,
+  onSignIn,
   testOnly = false,
   onBackToTheory,
   onOpenTest,
@@ -255,7 +256,7 @@ export const LessonStudyView: React.FC<LessonStudyViewProps> = ({
 
             {lesson.exercise && (
               <div className="rounded-2xl border border-amber-400/30 bg-amber-500/10 p-4 print-page">
-                <div className="flex items-center gap-2 text-xs font-black uppercase tracking-wider text-amber-200 mb-1.5">
+                <div className="flex items-center gap-2 text-xs font-black uppercase tracking-wider text-amber-700 dark:text-amber-200 mb-1.5">
                   <Sparkles size={14} /> {t(lang, 'exercise')}
                 </div>
                 <p className="text-sm leading-6">{lesson.exercise}</p>
@@ -270,7 +271,7 @@ export const LessonStudyView: React.FC<LessonStudyViewProps> = ({
               {lesson.labId ? (
                 <button
                   type="button"
-                  onClick={() => onNavigate(lesson.labId as PageId)}
+                  onClick={() => onOpenLab(lesson)}
                   className="inline-flex items-center gap-2 rounded-full bg-amber-400 px-4 py-2 text-xs font-black text-[#07090D]"
                 >
                   <Cpu size={15} /> {t(lang, 'openLab')}
@@ -305,6 +306,24 @@ export const LessonStudyView: React.FC<LessonStudyViewProps> = ({
 
         {tab === 'test' && (
           <div className="space-y-4">
+            {!user && (
+              <div className="rounded-2xl border border-amber-400/40 bg-amber-500/10 p-4">
+                <div className="flex items-center gap-2 text-xs font-black uppercase tracking-wider text-amber-700 dark:text-amber-200 mb-1">
+                  <Lock size={14} /> {t(lang, 'signInToSubmit')}
+                </div>
+                <p className="text-xs leading-5 opacity-85">
+                  {t(lang, 'signInToSubmitBody')}
+                </p>
+                <button
+                  type="button"
+                  onClick={onSignIn}
+                  className="mt-2 rounded-full bg-amber-400 px-3 py-1.5 text-[11px] font-black text-[#07090D]"
+                >
+                  {t(lang, 'signIn')}
+                </button>
+              </div>
+            )}
+
             <div className="rounded-2xl border border-sky-400/30 bg-sky-500/10 p-4">
               <div className="flex items-center gap-2 text-xs font-black uppercase tracking-wider text-sky-200 mb-1.5">
                 <GraduationCap size={14} /> {t(lang, 'lessonQuiz')}
@@ -346,7 +365,7 @@ export const LessonStudyView: React.FC<LessonStudyViewProps> = ({
                 <div className="flex flex-wrap items-center gap-2 no-print">
                   <button
                     type="button"
-                    disabled={quizSubmitting || !allAnswered}
+                    disabled={quizSubmitting || !allAnswered || !user}
                     onClick={handleSubmitQuiz}
                     className="rounded-full bg-sky-400 px-4 py-2 text-[11px] font-black text-[#07090D] disabled:opacity-50"
                   >

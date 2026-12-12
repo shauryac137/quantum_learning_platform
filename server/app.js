@@ -162,7 +162,6 @@ function publicUser(row) {
     email: row.email,
     name: row.name,
     role: row.role,
-    language: row.language,
     isActive: Boolean(row.is_active),
     emailVerified: Boolean(row.email_verified),
     createdAt: row.created_at,
@@ -172,7 +171,7 @@ function publicUser(row) {
 
 function defaultProgress() {
   return {
-    xp: 20,
+    xp: 0,
     streakDays: 0,
     lastVisitDate: todayIST(),
     completedLessons: [],
@@ -195,7 +194,7 @@ function getProgress(db, userId) {
     }
   };
   return {
-    xp: Number.isFinite(row.xp) ? row.xp : 20,
+    xp: Number.isFinite(row.xp) ? row.xp : 0,
     streakDays: stats.currentStreak,
     lastVisitDate: stats.lastActiveDate ?? todayIST(),
     completedLessons: parse(row.completed_lessons, []),
@@ -286,7 +285,7 @@ function reconcileUserProgress(db, userId) {
   const puzzleXp = Object.entries(progress.puzzleStars)
     .filter(([, stars]) => stars > 0)
     .reduce((total, [id]) => total + (PUZZLE_XP[id] ?? 0), 0);
-  const xp = 20 + lessonXp + quizXp + puzzleXp;
+  const xp = lessonXp + quizXp + puzzleXp;
   const next = { ...progress, xp };
   saveProgress(db, userId, next);
   return { progress: next, stats: getStats(db, userId), canonicalXp: xp, previousXp: progress.xp };
@@ -513,13 +512,9 @@ function publicLesson(row) {
   return {
     id: row.id,
     title: row.title,
-    titleHi: row.title_hi ?? '',
     summary: row.summary,
-    summaryHi: row.summary_hi ?? '',
     body: row.body,
-    bodyHi: row.body_hi ?? '',
     exercise: row.exercise,
-    exerciseHi: row.exercise_hi ?? '',
     xp: row.xp,
     orderIndex: row.order_index,
     labId: row.lab_id,
@@ -663,7 +658,7 @@ function buildApp({ db, isProduction = false, seed = true }) {
     }
     db.prepare(`
       INSERT INTO user_progress (user_id, xp, completed_lessons, completed_quizzes, puzzle_stars, unlocked_badges, updated_at)
-      VALUES (?, 20, '[]', '[]', '{}', '[]', ?)
+      VALUES (?, 0, '[]', '[]', '{}', '[]', ?)
     `).run(id, now);
     db.prepare(`
       INSERT INTO user_stats (user_id, current_streak, longest_streak, last_active_date, updated_at)
@@ -822,15 +817,6 @@ function buildApp({ db, isProduction = false, seed = true }) {
       stats: updateStreak(db, userId),
       enrollments: getEnrollments(db, userId),
     });
-  });
-
-  app.patch('/api/auth/language', (req, res) => {
-    const user = getUserFromToken(db, readCookie(req, COOKIE));
-    if (!user) return bad(res, 401, 'Please sign in to continue.');
-    const language = req.body?.language === 'hi' ? 'hi' : 'en';
-    db.prepare('UPDATE users SET language = ? WHERE id = ?').run(language, user.id);
-    const updated = db.prepare('SELECT * FROM users WHERE id = ?').get(user.id);
-    res.json({ user: publicUser(updated) });
   });
 
   app.get('/api/enrollments', (req, res) => {
@@ -1231,8 +1217,8 @@ app.post('/api/enrollments', (req, res) => {
     const maxOrder = db.prepare('SELECT COALESCE(MAX(order_index), -1) AS n FROM lessons WHERE module_id = ?').get(moduleId).n;
     db.prepare(`
       INSERT INTO lessons
-        (id, module_id, course_id, title, summary, body, exercise, title_hi, summary_hi, body_hi, exercise_hi, lab_id, xp, order_index, published, archived)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        (id, module_id, course_id, title, summary, body, exercise, lab_id, xp, order_index, published, archived)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `).run(
       id,
       moduleId,
@@ -1241,10 +1227,6 @@ app.post('/api/enrollments', (req, res) => {
       typeof body.summary === 'string' ? body.summary : '',
       typeof body.body === 'string' ? body.body : '',
       typeof body.exercise === 'string' ? body.exercise : '',
-      typeof body.titleHi === 'string' ? body.titleHi : '',
-      typeof body.summaryHi === 'string' ? body.summaryHi : '',
-      typeof body.bodyHi === 'string' ? body.bodyHi : '',
-      typeof body.exerciseHi === 'string' ? body.exerciseHi : '',
       typeof body.labId === 'string' ? body.labId : null,
       Number.isFinite(Number(body.xp)) ? Math.max(0, Math.floor(Number(body.xp))) : 20,
       maxOrder + 1,
@@ -1264,7 +1246,6 @@ app.post('/api/enrollments', (req, res) => {
     db.prepare(`
       UPDATE lessons
       SET title = ?, summary = ?, body = ?, exercise = ?,
-          title_hi = ?, summary_hi = ?, body_hi = ?, exercise_hi = ?,
           lab_id = ?, xp = ?, order_index = ?, published = ?, archived = ?
       WHERE id = ?
     `).run(
@@ -1272,10 +1253,6 @@ app.post('/api/enrollments', (req, res) => {
       typeof body.summary === 'string' ? body.summary : existing.summary,
       typeof body.body === 'string' ? body.body : existing.body,
       typeof body.exercise === 'string' ? body.exercise : existing.exercise,
-      body.titleHi === undefined ? existing.title_hi : (typeof body.titleHi === 'string' ? body.titleHi : ''),
-      body.summaryHi === undefined ? existing.summary_hi : (typeof body.summaryHi === 'string' ? body.summaryHi : ''),
-      body.bodyHi === undefined ? existing.body_hi : (typeof body.bodyHi === 'string' ? body.bodyHi : ''),
-      body.exerciseHi === undefined ? existing.exercise_hi : (typeof body.exerciseHi === 'string' ? body.exerciseHi : ''),
       body.labId === undefined ? existing.lab_id : body.labId,
       Number.isFinite(Number(body.xp)) ? Math.max(0, Math.floor(Number(body.xp))) : existing.xp,
       Number.isFinite(Number(body.orderIndex)) ? Math.max(0, Math.floor(Number(body.orderIndex))) : existing.order_index,

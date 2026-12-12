@@ -2,11 +2,10 @@ import React, { useEffect, useState } from 'react';
 import { ArrowLeft, Download, Printer } from 'lucide-react';
 import { api } from '../lib/api';
 import { t } from '../data/i18n';
-import { courseText, lessonText } from '../data/contentHi';
 
 interface CourseBookViewProps {
   courseId: string;
-  lang: 'en' | 'hi';
+  lang: 'en';
   onBack: () => void;
 }
 
@@ -30,12 +29,12 @@ export const CourseBookView: React.FC<CourseBookViewProps> = ({ courseId, lang, 
 
   function downloadBook() {
     if (!data) return;
-    const course = courseText(data.course, lang);
+    const course = data.course;
     const lines = [`# ${course.title}`, '', `**Level:** ${data.course.level}`, '', course.description, ''];
     data.modules.forEach((module, moduleIndex) => {
       lines.push(`## Module ${moduleIndex + 1}: ${module.title}`, '');
       module.lessons.forEach((lesson, lessonIndex) => {
-        const text = lessonText(lesson, lang);
+        const text = lesson;
         lines.push(`### Lesson ${lessonIndex + 1}: ${text.title}`, '', `**Summary:** ${text.summary}`, '', text.body, '');
         if (text.exercise) lines.push(`**Exercise:** ${text.exercise}`, '');
         lines.push('---', '');
@@ -57,7 +56,7 @@ export const CourseBookView: React.FC<CourseBookViewProps> = ({ courseId, lang, 
     return <div className="sage-card p-10 text-center text-sm opacity-70">{t(lang, 'loadingCourses')}</div>;
   }
 
-  const course = courseText(data.course, lang);
+  const course = data.course;
   const totalLessons = data.modules.reduce((sum, module) => sum + module.lessons.length, 0);
 
   return (
@@ -114,7 +113,7 @@ export const CourseBookView: React.FC<CourseBookViewProps> = ({ courseId, lang, 
             {module.description && <p className="text-sm opacity-75 mt-1">{module.description}</p>}
           </div>
           {module.lessons.map((lesson, lessonIndex) => {
-            const text = lessonText(lesson, lang);
+            const text = lesson;
             return (
               <article key={lesson.id} className="lesson-book-article sage-card p-5 sm:p-6 space-y-3">
                 <div className="text-[11px] font-bold uppercase tracking-wider opacity-60">
@@ -127,7 +126,7 @@ export const CourseBookView: React.FC<CourseBookViewProps> = ({ courseId, lang, 
                 </div>
                 {text.exercise && (
                   <div className="rounded-2xl border border-amber-400/30 bg-amber-500/10 p-4">
-                    <div className="flex items-center gap-2 text-xs font-black uppercase tracking-wider text-amber-200 mb-1.5">
+                    <div className="flex items-center gap-2 text-xs font-black uppercase tracking-wider text-amber-700 dark:text-amber-200 mb-1.5">
                       Exercise
                     </div>
                     <p className="text-sm leading-6">{text.exercise}</p>

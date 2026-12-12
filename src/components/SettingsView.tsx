@@ -8,8 +8,7 @@ interface SettingsViewProps {
   lang: Language;
   progress: UserProgress;
   onToggleTheme: () => void;
-  onChangeLang: (lang: Language) => void;
-  onToggleReducedMotion: () => void;
+    onToggleReducedMotion: () => void;
   onResetProgress: () => void;
 }
 
@@ -18,7 +17,6 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   lang,
   progress,
   onToggleTheme,
-  onChangeLang,
   onToggleReducedMotion,
   onResetProgress,
   }) => {
@@ -48,35 +46,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 </div>
 
                 <div className="flex items-center justify-between gap-4 py-3 border-b border-[var(--sage-border)]">
-                  <div>
-                    <div className="text-sm font-bold">{t(lang, 'languageLabel')}</div>
-                    <div className="text-xs opacity-75">{t(lang, 'languageHint')}</div>
-                  </div>
-          <div className="flex gap-1.5">
-            <button
-              type="button"
-              onClick={() => onChangeLang('en')}
-              className={`px-3.5 py-1.5 rounded-full text-xs font-bold ${
-                lang === 'en' ? 'btn-sage' : 'bg-[var(--sage-card-alt)]'
-              }`}
-            >
-              English
-            </button>
-            <button
-              type="button"
-              onClick={() => onChangeLang('hi')}
-              className={`px-3.5 py-1.5 rounded-full text-xs font-bold ${
-                lang === 'hi' ? 'btn-sage' : 'bg-[var(--sage-card-alt)]'
-              }`}
-            >
-              हिंदी
-            </button>
-          </div>
-        </div>
-
-        <div className="flex items-center justify-between gap-4 py-3 border-b border-[var(--sage-border)]">
-          <div>
-                      <div className="text-sm font-bold">{t(lang, 'reduceMotionLabel')}</div>
+                          <div>
+                                      <div className="text-sm font-bold">{t(lang, 'reduceMotionLabel')}</div>
                       <div className="text-xs opacity-75">{t(lang, 'reduceMotionHint')}</div>
                     </div>
                     <button

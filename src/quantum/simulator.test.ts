@@ -188,15 +188,6 @@ describe('Cute Qubit Quantum Simulator', () => {
     expect(answer).not.toContain('splits probabilities');
   });
 
-  it('matches Hindi tutor intents', () => {
-      const ops: CircuitOp[] = [{ id: 'h', gate: 'H', target: 0, step: 0 }];
-      const oneQubit = simulateCircuit(1, ops);
-      const twoQubits = simulateCircuit(2, ops);
-      expect(explainCircuitForTutor(1, ops, oneQubit, 'सुपरपोज़िशन क्या है?')).toMatch(/superposition/i);
-      expect(explainCircuitForTutor(2, ops, twoQubits, 'एंटैंगलमेंट क्या है?')).toMatch(/entangle/i);
-      expect(explainCircuitForTutor(1, ops, oneQubit, 'फेज़ क्या है?')).toMatch(/Phase is like/i);
-    });
-
   it('does not treat ordinary z-containing words as phase queries', () => {
         const stateH = simulateCircuit(1, [{ id: 'h', gate: 'H', target: 0, step: 0 }]);
         const emptyAnswer = explainCircuitForTutor(1, [], stateH, 'Analyze my circuit');
