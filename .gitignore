@@ -20,6 +20,11 @@ server/data/
 playwright-report/
 test-results/
 
+# Environment
+.env
+.env.*
+!.env.example
+
 # Vite / Vitest / IDE
 .vite/
 .DS_Store

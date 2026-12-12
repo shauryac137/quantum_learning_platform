@@ -625,6 +625,80 @@ function buildApp({ db, isProduction = false, seed = true }) {
     });
   });
 
+  app.post('/api/ai/tutor', async (req, res) => {
+    if (!rateLimit(`ai:${req.ip}`, 30, 60 * 1000)) {
+      return bad(res, 429, 'Too many tutor requests. Please wait a moment.');
+    }
+    const apiKey = process.env.FEATHERLESS_API_KEY;
+    if (!apiKey) {
+      return bad(res, 503, 'AI tutor is not configured.');
+    }
+    const question = typeof req.body?.question === 'string' ? req.body.question.trim().slice(0, 1500) : '';
+    if (!question) return bad(res, 400, 'Question is required.');
+
+    const circuit = isRecord(req.body?.circuit) ? req.body.circuit : {};
+    const numQubits = Number.isFinite(Number(circuit.numQubits)) ? Number(circuit.numQubits) : 1;
+    const opsSummary = Array.isArray(circuit.ops)
+      ? circuit.ops.slice(0, 40).map((op) => JSON.stringify(op)).join(', ')
+      : '';
+    const probsSummary = Array.isArray(circuit.probabilities)
+      ? circuit.probabilities
+          .slice(0, 16)
+          .map((p) => `${p.basis}: ${(Number(p.prob) * 100).toFixed(1)}%`)
+          .join(', ')
+      : '';
+
+    const history = Array.isArray(req.body?.history)
+      ? req.body.history
+          .slice(-8)
+          .filter((m) => isRecord(m) && (m.role === 'user' || m.role === 'qubi') && typeof m.text === 'string')
+          .map((m) => ({
+            role: m.role === 'qubi' ? 'assistant' : 'user',
+            content: m.text.slice(0, 1500),
+          }))
+      : [];
+
+    const systemPrompt = [
+      'You are Qubi, a warm, encouraging, plain-language quantum computing tutor inside the Cute Qubit learning platform.',
+      'Explain quantum concepts clearly for beginners using intuitive analogies and short paragraphs (2-5 sentences unless more detail is asked).',
+      `Current Circuit Lab state: ${numQubits} qubit(s).`,
+      opsSummary ? `Gates: [${opsSummary}].` : 'Gates: none yet (all qubits start in |0>).',
+      probsSummary ? `Measurement probabilities: ${probsSummary}.` : '',
+    ]
+      .filter(Boolean)
+      .join(' ');
+
+    const model = process.env.FEATHERLESS_MODEL || 'Qwen/Qwen2.5-7B-Instruct';
+    try {
+      const response = await fetch('https://api.featherless.ai/v1/chat/completions', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${apiKey}`,
+        },
+        body: JSON.stringify({
+          model,
+          max_tokens: 300,
+          temperature: 0.6,
+          messages: [
+            { role: 'system', content: systemPrompt },
+            ...history,
+            { role: 'user', content: question },
+          ],
+        }),
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        return bad(res, 502, data?.error?.message || 'AI tutor request failed.');
+      }
+      const reply = data?.choices?.[0]?.message?.content?.trim();
+      if (!reply) return bad(res, 502, 'AI tutor returned an empty response.');
+      return res.json({ reply, model });
+    } catch {
+      return bad(res, 502, 'Could not reach AI tutor service.');
+    }
+  });
+
   app.post('/api/auth/signup', async (req, res) => {
     if (!rateLimit(`signup:${req.ip}`, 10, 15 * 60 * 1000)) return bad(res, 429, 'Too many signups. Try again later.');
     const name = typeof req.body?.name === 'string' ? req.body.name.trim() : '';

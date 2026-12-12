@@ -5,8 +5,8 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "server": "node server/index.js",
-    "dev:server": "node --watch server/index.js",
+    "server": "node --use-system-ca server/index.js",
+    "dev:server": "node --use-system-ca --watch server/index.js",
     "build": "tsc -b && vite build",
     "preview": "vite preview",
     "test": "vitest run",

@@ -2,11 +2,13 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Check, Code2, Copy, MessageCircle, Search, Send } from 'lucide-react';
 import { GLOSSARY } from '../data/glossary';
 import {
+  cAbsSq,
   explainCircuitForTutor,
   exportToQiskit,
   simulateCircuit,
   type CircuitOp,
 } from '../quantum/simulator';
+import { api } from '../lib/api';
 import { QubiMascot } from './QubiMascot';
 
 interface GlossaryTutorViewProps {
@@ -46,6 +48,7 @@ export const GlossaryTutorView: React.FC<GlossaryTutorViewProps> = ({
     },
   ]);
   const [input, setInput] = useState('');
+  const [asking, setAsking] = useState(false);
 
   const filteredGlossary = GLOSSARY.filter((entry) => {
     const matchesCat = category === 'All' || entry.category === category;
@@ -58,11 +61,33 @@ export const GlossaryTutorView: React.FC<GlossaryTutorViewProps> = ({
     return matchesCat && matchesQuery;
   });
 
-  const askTutor = (question: string) => {
-    if (!question.trim()) return;
-    const reply = explainCircuitForTutor(labNumQubits, labOps, labState, question);
-    setMessages((prev) => [...prev, { role: 'user', text: question }, { role: 'qubi', text: reply }]);
+  const askTutor = async (question: string) => {
+    const trimmed = question.trim();
+    if (!trimmed || asking) return;
+    const historySnapshot = messages;
+    setMessages((prev) => [...prev, { role: 'user', text: trimmed }]);
     setInput('');
+    setAsking(true);
+    try {
+      const { reply } = await api.tutorChat({
+        question: trimmed,
+        history: historySnapshot,
+        circuit: {
+          numQubits: labNumQubits,
+          ops: labOps,
+          probabilities: labState.map((amp, i) => ({
+            basis: `|${i.toString(2).padStart(labNumQubits, '0')}>`,
+            prob: cAbsSq(amp),
+          })),
+        },
+      });
+      setMessages((prev) => [...prev, { role: 'qubi', text: reply }]);
+    } catch {
+      const fallback = explainCircuitForTutor(labNumQubits, labOps, labState, trimmed);
+      setMessages((prev) => [...prev, { role: 'qubi', text: fallback }]);
+    } finally {
+      setAsking(false);
+    }
   };
 
   const copyCode = async () => {
@@ -122,7 +147,7 @@ export const GlossaryTutorView: React.FC<GlossaryTutorViewProps> = ({
             {messages.map((m, idx) => (
               <div
                 key={idx}
-                className={`p-3 rounded-2xl text-xs leading-relaxed ${
+                className={`p-3 rounded-2xl text-xs leading-relaxed whitespace-pre-wrap ${
                   m.role === 'qubi'
                     ? 'bg-[var(--sage-card-alt)] border border-[var(--sage-border)]'
                     : 'bg-[#1F5A4A] text-white ml-8'
@@ -132,13 +157,19 @@ export const GlossaryTutorView: React.FC<GlossaryTutorViewProps> = ({
                 {m.text}
               </div>
             ))}
+            {asking && (
+              <div className="p-3 rounded-2xl text-xs leading-relaxed bg-[var(--sage-card-alt)] border border-[var(--sage-border)] opacity-75">
+                <strong className="block mb-0.5">Qubi</strong>
+                Thinking…
+              </div>
+            )}
           </div>
 
           {/* Input */}
           <form
             onSubmit={(e) => {
               e.preventDefault();
-              askTutor(input);
+              void askTutor(input);
             }}
             className="flex gap-2"
           >
@@ -147,11 +178,16 @@ export const GlossaryTutorView: React.FC<GlossaryTutorViewProps> = ({
               value={input}
               onChange={(e) => setInput(e.target.value)}
               placeholder="Ask why your circuit behaves a certain way..."
-              className="flex-1 px-4 py-2 rounded-full bg-[var(--sage-card-alt)] border border-[var(--sage-border)] text-xs"
+              disabled={asking}
+              className="flex-1 px-4 py-2 rounded-full bg-[var(--sage-card-alt)] border border-[var(--sage-border)] text-xs disabled:opacity-60"
               aria-label="Ask Qubi tutor a question"
             />
-            <button type="submit" className="btn-sage px-4 py-2 text-xs inline-flex items-center gap-1">
-              <Send size={13} /> Ask
+            <button
+              type="submit"
+              disabled={asking}
+              className="btn-sage px-4 py-2 text-xs inline-flex items-center gap-1 disabled:opacity-60"
+            >
+              <Send size={13} /> {asking ? 'Asking…' : 'Ask'}
             </button>
           </form>
         </div>

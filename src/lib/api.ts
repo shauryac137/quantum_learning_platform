@@ -265,4 +265,13 @@ export const api = {
   adminSite: () => apiFetch<{ announcement: string; updatedAt: string | null }>('/admin/site'),
   updateSite: (announcement: string) =>
     apiFetch<{ ok: true; announcement: string }>('/admin/site', { method: 'PUT', body: JSON.stringify({ announcement }) }),
+  tutorChat: (input: {
+    question: string;
+    history?: { role: 'qubi' | 'user'; text: string }[];
+    circuit?: {
+      numQubits: number;
+      ops: unknown[];
+      probabilities: { basis: string; prob: number }[];
+    };
+  }) => apiFetch<{ reply: string; model: string }>('/ai/tutor', { method: 'POST', body: JSON.stringify(input) }),
 };
